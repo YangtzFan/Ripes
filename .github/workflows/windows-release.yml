@@ -3,6 +3,7 @@ on:
   workflow_run:
     workflows: ["Release setup"]
     types: [completed]
+    branches: [master]
   # Release tags; see tagged_release.yml.
   push:
     tags:
@@ -37,12 +38,6 @@ jobs:
         submodules: recursive
         fetch-depth: 0
 
-    - name: ccache
-      uses: hendrikmuhs/ccache-action@v1.2
-      with:
-        key: ${{ github.job }}-${{ matrix.build-type }}
-        variant: sccache
-
     - name: build Ripes
       shell: bash
       run: |
@@ -50,8 +45,6 @@ jobs:
         -DCMAKE_BUILD_TYPE=${{ matrix.build-type }} \
         -DCMAKE_C_COMPILER=cl \
         -DCMAKE_CXX_COMPILER=cl \
-        -DCMAKE_C_COMPILER_LAUNCHER=sccache \
-        -DCMAKE_CXX_COMPILER_LAUNCHER=sccache \
         -DCMAKE_POLICY_DEFAULT_CMP0141=NEW \
         -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded
         cmake --build .
@@ -77,7 +70,12 @@ jobs:
 
     - name: continuous release
       uses: softprops/action-gh-release@v2
-      if: github.ref == 'refs/heads/master' && matrix.build-type == 'Release'
+      # Forks upload Actions artifacts but do not publish GitHub releases.
+      if: >-
+        github.repository == 'mortbopet/Ripes' &&
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        matrix.build-type == 'Release'
       with:
         prerelease: true
         files: ${{ env.APPNAME }}
@@ -85,7 +83,10 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-    - if: (startsWith(github.ref, 'refs/tags/')) && (matrix.build-type == 'Release')
+    - if: >-
+        github.repository == 'mortbopet/Ripes' &&
+        startsWith(github.ref, 'refs/tags/') &&
+        matrix.build-type == 'Release'
       name: tagged release
       uses: softprops/action-gh-release@v2
       with:
