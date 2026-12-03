@@ -1695,6 +1695,23 @@
             "User hidden": false,
             "Component border": []
         },
+        "ew_opcode_reg": {
+            "Top name": "ew_opcode_reg",
+            "Rect": {
+                "x": 0,
+                "y": 0,
+                "w": 4,
+                "h": 6
+            },
+            "rot": 0,
+            "Pos": {
+                "x": 1080,
+                "y": 490
+            },
+            "Visible": true,
+            "User hidden": false,
+            "Component border": []
+        },
         "data_mem": {
             "Top name": "data_mem",
             "Rect": {

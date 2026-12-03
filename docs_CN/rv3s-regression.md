@@ -42,7 +42,13 @@ CMAKE_PREFIX_PATH=/path/to/Qt/6.9.3/gcc_64 bash docs_CN/run-rv3s-regression.sh b
 - 程序结束时非代码段内每个字节的内容，以及最终寄存器值。
 - 宿主 ECALL 调用次数。
 
-另有向后循环、load→运算/store/branch/地址依赖、跳转冲刷、load 气泡和 ECALL 暂停场景。原有 JAL/JALR 专项继续逐周期检查 `W.pc+4` 和无效流水槽写回。
+另有向后循环、load→运算/store/branch/地址依赖、跳转冲刷、load 气泡和 W 级 ECALL 场景。原有 JAL/JALR 专项继续逐周期检查 `W.pc+4` 和无效流水槽写回。
+
+### W 级 ECALL 顺序与退出
+
+`tst_ecall_writeback()` 检查回调发生在有效 W 级 ECALL、前序参数已写回、暂停端口恒为 0，以及紧随服务的 ALU、store、load 和分支能使用宿主更新的寄存器或内存。另检查退出时冲刷年轻的寄存器写入、store、跳转及 ECALL。
+
+`tst_ecall_propagation()` 另检查同一 W 级指令的重复传播不会重复调用服务、反向执行不会触发服务而恢复前进时可以重放，以及代码段外的 SYSTEM 编码不会误触发。宿主 I/O 和服务直接修改状态的完整可逆性不在验证范围内。
 
 ### SYSTEM 共享译码兼容性
 

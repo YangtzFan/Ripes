@@ -458,7 +458,7 @@ done:
     auto *p = dynamic_cast<RV3S32 *>(ProcessorHandler::getProcessorNonConst());
     QVERIFY(p != nullptr);
     QVERIFY(p->ew_reg->valid_out.uValue());
-    QCOMPARE(p->ew_reg->opcode_out.eValue<RVInstr>(), RVInstr::ECALL);
+    QCOMPARE(p->ew_opcode_reg->out.eValue<RVInstr>(), RVInstr::ECALL);
     QCOMPARE(p->ecallChecker->stallEcallHandling.uValue(), VInt(0));
     const VInt service = p->getRegister(RVISA::GPR, 17);
     services.push_back(service);
@@ -530,7 +530,7 @@ void tst_rv3s::tst_ecall_propagation() {
   QVERIFY(p->canReverse());
   p->reverse();
   QCOMPARE(*count, calls); // reverse restores W=ECALL without a host call
-  QCOMPARE(p->ew_reg->opcode_out.eValue<RVInstr>(), RVInstr::ECALL);
+  QCOMPARE(p->ew_opcode_reg->out.eValue<RVInstr>(), RVInstr::ECALL);
   p->RipesProcessor::clock();
   QCOMPARE(*count, calls + 1); // forward replay handles the restored ECALL
   p->trapHandler = [] {};

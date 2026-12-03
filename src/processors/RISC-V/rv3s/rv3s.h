@@ -5,6 +5,7 @@
 #include "VSRTL/core/vsrtl_design.h"
 #include "VSRTL/core/vsrtl_logicgate.h"
 #include "VSRTL/core/vsrtl_multiplexer.h"
+#include "VSRTL/core/vsrtl_register.h"
 
 #include "../../ripesvsrtlprocessor.h"
 
@@ -17,9 +18,10 @@
 #include "processors/RISC-V/rv_immediate.h"
 #include "processors/RISC-V/rv_memory.h"
 #include "processors/RISC-V/rv_registerfile.h"
+#include "processors/RISC-V/rv5s_no_fw_hz/rv5s_no_fw_hz_exmem.h"
+#include "processors/RISC-V/rv5s_no_fw_hz/rv5s_no_fw_hz_ifid.h"
 
 #include "rv3s_hazard.h"
-#include "rv3s_regs.h"
 #include "rv3s_units.h"
 
 namespace vsrtl {
@@ -49,16 +51,11 @@ public:
     // Fetch Stage: next_pc_reg + combinational fetch logic
     // ============================================================
 
-    // Next PC selection: three-way MUX (PC+4 / branch target / held PC).
-    // The hazard unit drives the select line; a data-hazard stall selects
-    // the current PC (no +4), control flow selects the ALU target.
     hz->pcSel >> pc_select->select;
     pc_4->out >> pc_select->get(RV3SPcSrc::PC4);
     alu->res >> pc_select->get(RV3SPcSrc::ALU);
     next_pc_reg->out >> pc_select->get(RV3SPcSrc::HOLD);
 
-    // PC register (next_pc_reg): holds the address to fetch.
-    // Always enabled — hazard stalling is done inside pc_select.
     pc_select->out >> next_pc_reg->in;
     0 >> next_pc_reg->clear;
     1 >> next_pc_reg->enable;
@@ -74,15 +71,17 @@ public:
     // ============================================================
     // F/E Pipeline Register (fe_reg + pc)
     // ============================================================
-    // pc: parallel PC register, sits beside fe_reg in the layout
-    next_pc_reg->out >> pc->pc_in;
+
+    next_pc_reg->out >> pc->in;
     1 >> pc->enable;
     hz->feClear >> *efsc_or->in[0];
     ecallChecker->syscallExit >> *efsc_or->in[1];
     efsc_or->out >> pc->clear;
 
-    // fe_reg: instruction and valid bit
     instr_mem->data_out >> fe_reg->instr_in;
+    // The execute PC is kept in the separate pc register for the layout.
+    0 >> fe_reg->pc_in;
+    0 >> fe_reg->pc4_in;
     1 >> fe_reg->valid_in;
     1 >> fe_reg->enable;
     efsc_or->out >> fe_reg->clear;
@@ -126,7 +125,7 @@ public:
 
     // ALU operand selection
     bypass1->out >> alu_op1_src->get(AluSrc1::REG1);
-    pc->pc_out >> alu_op1_src->get(AluSrc1::PC);
+    pc->out >> alu_op1_src->get(AluSrc1::PC);
     control->alu_op1_ctrl >> alu_op1_src->select;
 
     bypass2->out >> alu_op2_src->get(AluSrc2::REG2);
@@ -156,9 +155,13 @@ public:
     1 >> ew_reg->enable;
     // An exiting W-stage ECALL must discard the younger E-stage instruction.
     ecallChecker->syscallExit >> ew_reg->clear;
+    1 >> ew_opcode_reg->enable;
+    ecallChecker->syscallExit >> ew_opcode_reg->clear;
 
     // Data forwarded from E stage
-    pc->pc_out >> ew_reg->pc_in;
+    pc->out >> ew_reg->pc_in;
+    // Link addresses are computed in W; EXMEM's pc4 field is unused.
+    0 >> ew_reg->pc4_in;
     alu->res >> ew_reg->alures_in; // Memory address or ALU result
     bypass2->out >> ew_reg->r2_in; // Store data (rs2)
 
@@ -169,7 +172,7 @@ public:
     control->mem_do_write_ctrl >> ew_reg->mem_do_write_in;
     control->mem_do_read_ctrl >> ew_reg->mem_do_read_in;
     control->mem_ctrl >> ew_reg->mem_op_in;
-    decode->opcode >> ew_reg->opcode_in;
+    decode->opcode >> ew_opcode_reg->in;
     fe_reg->valid_out >> ew_reg->valid_in;
 
     // ============================================================
@@ -210,7 +213,7 @@ public:
     // System Call Checker: W-stage opcode, after all older writes.
     // Cleared pipeline slots carry RVInstr::NOP, not ECALL.
     // ============================================================
-    ew_reg->opcode_out >> ecallChecker->opcode;
+    ew_opcode_reg->out >> ecallChecker->opcode;
     ecallChecker->setSyscallCallback(&m_syscallCallback);
     0 >> ecallChecker->stallEcallHandling;
   }
@@ -229,9 +232,11 @@ public:
 
   // Registers
   SUBCOMPONENT(next_pc_reg, RegisterClEn<XLEN>);
-  SUBCOMPONENT(pc, TYPE(RV3S_FE_PC<XLEN>));
-  SUBCOMPONENT(fe_reg, TYPE(RV3S_FE<XLEN>));
-  SUBCOMPONENT(ew_reg, TYPE(RV3S_EW<XLEN>));
+  SUBCOMPONENT(pc, RegisterClEn<XLEN>);
+  SUBCOMPONENT(fe_reg, TYPE(IFID<XLEN>));
+  SUBCOMPONENT(ew_reg, TYPE(EXMEM<XLEN>));
+  // EXMEM carries write-back controls; the syscall opcode travels beside it.
+  SUBCOMPONENT(ew_opcode_reg, RegisterClEn<enumBitWidth<RVInstr>()>);
 
   // Multiplexers
   SUBCOMPONENT(reg_wr_src, TYPE(EnumMultiplexer<RegWrSrc, XLEN>));
@@ -266,7 +271,7 @@ public:
     case FETCH:
       return next_pc_reg->out.uValue();
     case EXEC:
-      return pc->pc_out.uValue();
+      return pc->out.uValue();
     case WRITEBACK:
       return ew_reg->pc_out.uValue();
     default:
@@ -441,7 +446,7 @@ private:
   bool handleSyscall() {
     if (m_reversing || m_lastSyscallCycle == m_cycleCount ||
         !ew_reg->valid_out.uValue() ||
-        ew_reg->opcode_out.template eValue<RVInstr>() != RVInstr::ECALL ||
+        ew_opcode_reg->out.template eValue<RVInstr>() != RVInstr::ECALL ||
         !isExecutableAddress(ew_reg->pc_out.uValue()))
       return false;
     // Mark before invoking the host: it may repropagate by writing registers.
