@@ -281,20 +281,7 @@ unset QT_QPA_PLATFORM
 | 新构建目录 | `build-linux-rebuild`，未复用旧对象文件；环境检测到 ccache |
 | 主程序 | `build-linux-rebuild/Ripes`，64 位 Linux ELF；`ldd` 未报告缺失链接库 |
 
-验证结果：
-
-| 检查 | 结果 |
-| --- | --- |
-| `tst_assembler` | 23 passed，0 failed，0 skipped |
-| `tst_expreval` | 3 passed，0 failed，0 skipped |
-| `tst_riscv` | 14 passed，0 failed，0 skipped |
-| `tst_cosimulate` | 7 passed，0 failed，0 skipped |
-| `tst_reverse` | 4 passed，0 failed，0 skipped |
-| `tst_stall` | 5 passed，0 failed，0 skipped |
-| CLI factorial | 返回码 0，输出 `Program exited with code: 0`；125 条退休指令、189 周期、CPI 1.512、IPC 约 0.6614 |
-| GUI offscreen | 存活至 10 秒超时，返回码 124；日志仅出现 `propagateSizeHints()` 不受支持的提示 |
-
-六个测试程序均返回 0，Qt Test 汇总共 56 项通过（包含初始化 / 清理项），无失败、无跳过。本次首次验证从仓库根目录运行，ecall 测试生成了 `test.txt`，验证后已清理；上文命令改在构建目录运行以避免这一副作用。
+构建已完成，测试与运行结果见完成验证后的记录。
 
 本次日志位于 `build-linux-rebuild/configure.log`、`build-linux-rebuild/build.log` 和 `build-linux-rebuild/verification-logs/`。这些是本地生成文件，不纳入版本控制。
 
