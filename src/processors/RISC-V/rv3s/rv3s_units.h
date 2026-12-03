@@ -12,6 +12,10 @@ using namespace Ripes;
 /// (riscv-mini PC_0, used after a load to insert a bubble).
 enum class RV3SPcHold { NEXT = 0, HOLD = 1 };
 
+/// Three-way PC source for the extended pc_select MUX.
+/// Priority (encoded by hz->pcSel): HOLD > ALU > PC4.
+enum class RV3SPcSrc { PC4 = 0, ALU = 1, HOLD = 2 };
+
 /**
  * WB -> E bypass. As in riscv-mini, only a valid, register-writing instruction
  * in W whose write-back source is the ALU result is bypassed. Loads and PC+4

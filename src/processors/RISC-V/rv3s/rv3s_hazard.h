@@ -4,6 +4,8 @@
 
 #include "processors/RISC-V/riscv.h"
 
+#include "rv3s_units.h"
+
 namespace vsrtl {
 namespace core {
 using namespace Ripes;
@@ -31,14 +33,18 @@ public:
               ? 1 : 0);
     };
 
-    // Hold PC when load is in E (riscv-mini PC_0 + inst_kill).
-    // Also hold when ECALL stall is active.
-    pcEnable << [this] {
-      const bool load_stall = ex_mem_read.uValue() != 0;
+    // PC source selection: HOLD on any stall, ALU on control flow, else PC4.
+    // Absorbs controlflow so rv3s.h needs no separate select wire for pc_select.
+    pcSel << [this] {
+      const bool load_stall  = ex_mem_read.uValue() != 0;
       const bool ecall_stall =
           opcode.eValue<RVInstr>() == RVInstr::ECALL &&
           w_valid.uValue() && w_wen.uValue() && w_idx.uValue() != 0;
-      return VSRTL_VT_U(load_stall || ecall_stall ? 0 : 1);
+      if (load_stall || ecall_stall)
+        return VSRTL_VT_U(static_cast<unsigned>(RV3SPcSrc::HOLD));
+      if (controlflow.uValue())
+        return VSRTL_VT_U(static_cast<unsigned>(RV3SPcSrc::ALU));
+      return VSRTL_VT_U(static_cast<unsigned>(RV3SPcSrc::PC4));
     };
 
     // Enable F/E register when not in ecall stall.
@@ -75,7 +81,7 @@ public:
   INPUTPORT(w_idx,        c_RVRegsBits);
 
   OUTPUTPORT(stallEcall, 1);
-  OUTPUTPORT(pcEnable,   1);
+  OUTPUTPORT_ENUM(pcSel, RV3SPcSrc);
   OUTPUTPORT(feEnable,   1);
   OUTPUTPORT(feClear,    1);
   OUTPUTPORT(ewClear,    1);

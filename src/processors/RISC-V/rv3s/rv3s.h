@@ -50,16 +50,19 @@ public:
     // Fetch Stage: next_pc_reg + combinational fetch logic
     // ============================================================
 
-    // Next PC selection (combinational logic in F stage)
-    // Input from E stage: controlflow decision and ALU target
-    controlflow_or->out >> pc_select->select;
-    pc_4->out >> pc_select->get(PcSrc::PC4);
-    alu->res >> pc_select->get(PcSrc::ALU);
+    // Next PC selection: three-way MUX (PC+4 / branch target / held PC).
+    // The hazard unit drives the select line; a data-hazard stall selects
+    // the current PC (no +4), control flow selects the ALU target.
+    hz->pcSel >> pc_select->select;
+    pc_4->out >> pc_select->get(RV3SPcSrc::PC4);
+    alu->res >> pc_select->get(RV3SPcSrc::ALU);
+    next_pc_reg->out >> pc_select->get(RV3SPcSrc::HOLD);
 
-    // PC register (next_pc_reg): holds the address to fetch
+    // PC register (next_pc_reg): holds the address to fetch.
+    // Always enabled — hazard stalling is done inside pc_select.
     pc_select->out >> next_pc_reg->in;
     0 >> next_pc_reg->clear;
-    hz->pcEnable >> next_pc_reg->enable;
+    1 >> next_pc_reg->enable;
 
     // PC+4 calculation
     next_pc_reg->out >> pc_4->op1;
@@ -234,7 +237,7 @@ public:
 
   // Multiplexers
   SUBCOMPONENT(reg_wr_src, TYPE(EnumMultiplexer<RegWrSrc, XLEN>));
-  SUBCOMPONENT(pc_select, TYPE(EnumMultiplexer<PcSrc, XLEN>));
+  SUBCOMPONENT(pc_select, TYPE(EnumMultiplexer<RV3SPcSrc, XLEN>));
   SUBCOMPONENT(alu_op1_src, TYPE(EnumMultiplexer<AluSrc1, XLEN>));
   SUBCOMPONENT(alu_op2_src, TYPE(EnumMultiplexer<AluSrc2, XLEN>));
 
@@ -275,9 +278,8 @@ public:
   }
 
   AInt nextFetchedAddress() const override {
-    // When the PC is held (load bubble / ecall stall) the same address is
-    // fetched again.
-    return hz->pcEnable.uValue() ? pc_select->out.uValue() : next_pc_reg->out.uValue();
+    // When the hazard unit selects HOLD, the same address is fetched again.
+    return pc_select->out.uValue();
   }
 
   QString stageName(StageIndex idx) const override {
