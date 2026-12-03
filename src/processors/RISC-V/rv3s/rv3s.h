@@ -27,10 +27,10 @@ namespace core {
 using namespace Ripes;
 
 /**
- * RV32I three-stage pipeline modelled after riscv-mini: Fetch -> Execute ->
- * Write-back. Execute decodes, reads registers, runs the ALU and resolves
- * control flow. Write-back performs the data memory access and the register
- * write. Instruction and data memory are Ripes memories (no cache).
+ * RV32I three-stage pipeline modelled after riscv-mini: Fetch -> Execute -> Write-back.
+ * Execute decodes, reads registers, runs the ALU and resolves control flow. Write-back
+ * performs the data memory access and the register write. Instruction and data memory 
+ * are Ripes memories (no cache).
  */
 template <typename XLEN_T>
 class RV3S : public RipesVSRTLProcessor {
@@ -49,22 +49,22 @@ public:
     // ============================================================
     // Fetch Stage: next_pc_reg + combinational fetch logic
     // ============================================================
-    
+
     // Next PC selection (combinational logic in F stage)
     // Input from E stage: controlflow decision and ALU target
-    controlflow_or->out >> pc_src->select;
-    pc_4->out >> pc_src->get(PcSrc::PC4);
-    alu->res >> pc_src->get(PcSrc::ALU);
-    
+    controlflow_or->out >> pc_select->select;
+    pc_4->out >> pc_select->get(PcSrc::PC4);
+    alu->res >> pc_select->get(PcSrc::ALU);
+
     // PC register (next_pc_reg): holds the address to fetch
-    pc_src->out >> next_pc_reg->in;
+    pc_select->out >> next_pc_reg->in;
     0 >> next_pc_reg->clear;
     hz->pcEnable >> next_pc_reg->enable;
-    
+
     // PC+4 calculation
     next_pc_reg->out >> pc_4->op1;
     4 >> pc_4->op2;
-    
+
     // Instruction memory: asynchronous read
     next_pc_reg->out >> instr_mem->addr;
     instr_mem->setMemory(m_memory);
@@ -89,24 +89,24 @@ public:
     // ============================================================
     // Execute Stage: fe_reg + combinational execute logic
     // ============================================================
-    
+
     // Instruction decode
     fe_reg->instr_out >> decode->instr;
     decode->opcode >> sysfilter->opcode;
     fe_reg->instr_out >> sysfilter->instr;
-    
+
     // Control signal generation
     sysfilter->opcode_out >> control->opcode;
-    
+
     // Immediate generation
     sysfilter->opcode_out >> immediate->opcode;
     fe_reg->instr_out >> immediate->instr;
-    
+
     // Register file read (write connections from W stage below)
     decode->r1_reg_idx >> registerFile->r1_addr;
     decode->r2_reg_idx >> registerFile->r2_addr;
     registerFile->setMemory(m_regMem);
-    
+
     // WB -> E bypass for rs1 (only ALU results)
     decode->r1_reg_idx >> bypass1->rs_idx;
     registerFile->r1_out >> bypass1->rf_val;
@@ -115,7 +115,7 @@ public:
     ew_reg->valid_out >> bypass1->w_valid;
     ew_reg->reg_wr_src_ctrl_out >> bypass1->w_src;
     ew_reg->alures_out >> bypass1->w_alu;
-    
+
     // WB -> E bypass for rs2 (only ALU results)
     decode->r2_reg_idx >> bypass2->rs_idx;
     registerFile->r2_out >> bypass2->rf_val;
@@ -124,26 +124,26 @@ public:
     ew_reg->valid_out >> bypass2->w_valid;
     ew_reg->reg_wr_src_ctrl_out >> bypass2->w_src;
     ew_reg->alures_out >> bypass2->w_alu;
-    
+
     // ALU operand selection
     bypass1->out >> alu_op1_src->get(AluSrc1::REG1);
     pc->pc_out >> alu_op1_src->get(AluSrc1::PC);
     control->alu_op1_ctrl >> alu_op1_src->select;
-    
+
     bypass2->out >> alu_op2_src->get(AluSrc2::REG2);
     immediate->imm >> alu_op2_src->get(AluSrc2::IMM);
     control->alu_op2_ctrl >> alu_op2_src->select;
-    
+
     // ALU computation
     alu_op1_src->out >> alu->op1;
     alu_op2_src->out >> alu->op2;
     control->alu_ctrl >> alu->ctrl;
-    
+
     // Branch condition evaluation
     control->comp_ctrl >> branch->comp_op;
     bypass1->out >> branch->op1;
     bypass2->out >> branch->op2;
-    
+
     // Control flow decision (feeds back to F stage)
     branch->res >> *br_and->in[0];
     control->do_branch >> *br_and->in[1];
@@ -234,7 +234,7 @@ public:
 
   // Multiplexers
   SUBCOMPONENT(reg_wr_src, TYPE(EnumMultiplexer<RegWrSrc, XLEN>));
-  SUBCOMPONENT(pc_src, TYPE(EnumMultiplexer<PcSrc, XLEN>));
+  SUBCOMPONENT(pc_select, TYPE(EnumMultiplexer<PcSrc, XLEN>));
   SUBCOMPONENT(alu_op1_src, TYPE(EnumMultiplexer<AluSrc1, XLEN>));
   SUBCOMPONENT(alu_op2_src, TYPE(EnumMultiplexer<AluSrc2, XLEN>));
 
@@ -277,7 +277,7 @@ public:
   AInt nextFetchedAddress() const override {
     // When the PC is held (load bubble / ecall stall) the same address is
     // fetched again.
-    return hz->pcEnable.uValue() ? pc_src->out.uValue() : next_pc_reg->out.uValue();
+    return hz->pcEnable.uValue() ? pc_select->out.uValue() : next_pc_reg->out.uValue();
   }
 
   QString stageName(StageIndex idx) const override {

@@ -28,8 +28,8 @@
             "User hidden": false,
             "Component border": []
         },
-        "pc_src": {
-            "Top name": "pc_src",
+        "pc_select": {
+            "Top name": "pc_select",
             "Rect": {
                 "x": 0,
                 "y": 0,
