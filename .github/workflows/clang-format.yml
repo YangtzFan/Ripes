@@ -15,31 +15,35 @@ jobs:
     steps:
     - name: Get Ripes
       uses: actions/checkout@v4
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
     - name: Install clang-format
       run: |
-        pipx install clang-format==${CLANG_FORMAT_VERSION}
+        python -m pip install --only-binary=:all: clang-format==${CLANG_FORMAT_VERSION}
         clang-format --version
     - name: clang-format
+      shell: bash
       run: |
         # Run clang-format on all tracked C/C++ files (see .clang-format-ignore for exclusions)
-        git ls-files -z '*.c' '*.cpp' '*.h' '*.hpp' | xargs -0 clang-format -i
+        git ls-files -z '*.c' '*.cpp' '*.h' '*.hpp' | xargs -0 -r clang-format -i --
         git diff > clang-format.patch
         if [ -s clang-format.patch ]; then
           echo "Clang-format found formatting problems in the following files. See diff in the clang-format.patch artifact."
-          git diff --name-only 
+          git diff --name-only
           exit 1
         fi
         echo "Clang-format found no formatting problems"
         exit 0
     - name: Upload clang-format patch
       uses: actions/upload-artifact@v4
-      if: ${{ failure() }}
+      if: ${{ failure() && hashFiles('clang-format.patch') != '' }}
       # Unfortunately, artifact uploads are always zips :(
       with:
         name: clang-format-patch
         path: clang-format.patch
     - name: clang-format patch display
-      if: ${{ failure() }}
+      if: ${{ failure() && hashFiles('clang-format.patch') != '' }}
       run: |
         # Display patch
         cat clang-format.patch
