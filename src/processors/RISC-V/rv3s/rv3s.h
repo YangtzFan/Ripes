@@ -27,10 +27,10 @@ namespace core {
 using namespace Ripes;
 
 /**
- * RV32I three-stage pipeline modelled after riscv-mini: Fetch -> Execute -> Write-back.
- * Execute decodes, reads registers, runs the ALU and resolves control flow. Write-back
- * performs the data memory access and the register write. Instruction and data memory 
- * are Ripes memories (no cache).
+ * RV32I three-stage pipeline modelled after riscv-mini: Fetch -> Execute ->
+ * Write-back. Execute decodes, reads registers, runs the ALU and resolves
+ * control flow. Write-back performs the data memory access and the register
+ * write. Instruction and data memory are Ripes memories (no cache).
  */
 template <typename XLEN_T>
 class RV3S : public RipesVSRTLProcessor {
@@ -158,12 +158,12 @@ public:
     // ============================================================
     1 >> ew_reg->enable;
     hz->ewClear >> ew_reg->clear;
-    
+
     // Data forwarded from E stage
     pc->pc_out >> ew_reg->pc_in;
-    alu->res >> ew_reg->alures_in;      // Memory address or ALU result
-    bypass2->out >> ew_reg->r2_in;      // Store data (rs2)
-    
+    alu->res >> ew_reg->alures_in; // Memory address or ALU result
+    bypass2->out >> ew_reg->r2_in; // Store data (rs2)
+
     // Control signals for W stage
     control->reg_wr_src_ctrl >> ew_reg->reg_wr_src_ctrl_in;
     decode->wr_reg_idx >> ew_reg->wr_reg_idx_in;
@@ -177,7 +177,7 @@ public:
     // ============================================================
     // Write-back Stage: ew_reg + combinational writeback logic
     // ============================================================
-    
+
     // Data memory access (asynchronous read, synchronous write)
     // Memory request comes from ew_reg (latched from E stage)
     ew_reg->alures_out >> data_mem->addr;
@@ -192,11 +192,11 @@ public:
     4 >> wb_pc_4->op2;
 
     // Register write-back data selection
-    data_mem->data_out >> reg_wr_src->get(RegWrSrc::MEMREAD);  // Load result
-    ew_reg->alures_out >> reg_wr_src->get(RegWrSrc::ALURES);   // ALU result
-    wb_pc_4->out >> reg_wr_src->get(RegWrSrc::PC4);            // JAL/JALR link
+    data_mem->data_out >> reg_wr_src->get(RegWrSrc::MEMREAD); // Load result
+    ew_reg->alures_out >> reg_wr_src->get(RegWrSrc::ALURES);  // ALU result
+    wb_pc_4->out >> reg_wr_src->get(RegWrSrc::PC4);           // JAL/JALR link
     ew_reg->reg_wr_src_ctrl_out >> reg_wr_src->select;
-    
+
     // Register file write (connected to E stage register file)
     reg_wr_src->out >> registerFile->data_in;
     ew_reg->wr_reg_idx_out >> registerFile->wr_addr;

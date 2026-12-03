@@ -31,9 +31,9 @@ class tst_rv3s : public QObject {
 private:
   struct Result {
     std::map<unsigned, VInt> regs;
-    std::vector<AInt> retired;      // PCs in retirement order
-    std::vector<unsigned> written;  // register indices actually written
-    unsigned linkWrites = 0;        // # of non-x0 PC4 write-backs observed
+    std::vector<AInt> retired;     // PCs in retirement order
+    std::vector<unsigned> written; // register indices actually written
+    unsigned linkWrites = 0;       // # of non-x0 PC4 write-backs observed
     std::vector<std::array<VInt, 32>> states; // register state after retirement
     std::map<AInt, unsigned> memory; // final bytes in non-text sections
     unsigned syscalls = 0;
@@ -57,10 +57,9 @@ tst_rv3s::Result tst_rv3s::run(ProcessorID id, const QString &src) {
   ProcessorHandler::selectProcessor(id, {});
   const auto program = ProcessorHandler::getAssembler()->assembleRaw(src);
   if (program.errors.size() != 0) {
-    QTest::qFail(("Assembly failed: " + program.errors.toString())
-                     .toStdString()
-                     .c_str(),
-                 __FILE__, __LINE__);
+    QTest::qFail(
+        ("Assembly failed: " + program.errors.toString()).toStdString().c_str(),
+        __FILE__, __LINE__);
     return res;
   }
   // Deterministic host ECALL stub: compare invocation count, not host I/O.
@@ -146,7 +145,8 @@ tst_rv3s::Result tst_rv3s::run(ProcessorID id, const QString &src) {
       continue;
     for (int i = 0; i < section.data.size(); ++i) {
       const AInt address = section.address + i;
-      res.memory[address] = ProcessorHandler::getMemory().readMemConst(address, 1);
+      res.memory[address] =
+          ProcessorHandler::getMemory().readMemConst(address, 1);
     }
   }
   // Do not leave a callback capturing a destroyed local Result.
@@ -170,11 +170,15 @@ void tst_rv3s::compareWithReference(const QString &src, const Result &r3) {
   QCOMPARE(r3.states.size(), ref.states.size());
   for (size_t n = 0; n < r3.states.size(); ++n) {
     for (unsigned reg = 0; reg < 32; ++reg) {
-      QVERIFY2(r3.states[n][reg] == ref.states[n][reg],
-               qPrintable(QString("Retirement %1, PC=0x%2, x%3: RV3S=0x%4 reference=0x%5")
-                              .arg(qulonglong(n)).arg(r3.retired[n], 0, 16)
-                              .arg(reg).arg(r3.states[n][reg], 0, 16)
-                              .arg(ref.states[n][reg], 0, 16)));
+      QVERIFY2(
+          r3.states[n][reg] == ref.states[n][reg],
+          qPrintable(
+              QString("Retirement %1, PC=0x%2, x%3: RV3S=0x%4 reference=0x%5")
+                  .arg(qulonglong(n))
+                  .arg(r3.retired[n], 0, 16)
+                  .arg(reg)
+                  .arg(r3.states[n][reg], 0, 16)
+                  .arg(ref.states[n][reg], 0, 16)));
     }
   }
   QCOMPARE(r3.memory, ref.memory);
@@ -186,14 +190,15 @@ void tst_rv3s::compareWithReference(const QString &src, const Result &r3) {
 // always emitted explicitly. Values include signed boundaries and wraparound.
 void tst_rv3s::tst_instructions_data() {
   QTest::addColumn<QString>("source");
-  const QStringList values = {"0", "1", "-1", "2", "31", "32", "63",
-                              "0x7fffffff", "0x80000000", "0x55555555",
-                              "0xaaaaaaaa", "0xffffffff"};
+  const QStringList values = {"0",          "1",          "-1",
+                              "2",          "31",         "32",
+                              "63",         "0x7fffffff", "0x80000000",
+                              "0x55555555", "0xaaaaaaaa", "0xffffffff"};
   auto row = [](const QString &name, const QString &src) {
     QTest::newRow(qPrintable(name)) << src;
   };
   const QStringList regOps = {"add", "sub", "sll", "slt", "sltu",
-                               "xor", "srl", "sra", "or", "and"};
+                              "xor", "srl", "sra", "or",  "and"};
   for (const auto &op : regOps) {
     QString src = ".text\n";
     for (const auto &a : values) {
@@ -205,18 +210,19 @@ void tst_rv3s::tst_instructions_data() {
     }
     row(op, src);
   }
-  const QStringList immOps = {"addi", "slti", "sltiu", "xori", "ori", "andi",
-                               "slli", "srli", "srai"};
+  const QStringList immOps = {"addi", "slti", "sltiu", "xori", "ori",
+                              "andi", "slli", "srli",  "srai"};
   for (const auto &op : immOps) {
-    const QStringList immediates = op.endsWith("i") &&
-        (op == "slli" || op == "srli" || op == "srai")
-        ? QStringList{"0", "1", "15", "31"}
-        : QStringList{"-2048", "-1", "0", "1", "2047"};
+    const QStringList immediates =
+        op.endsWith("i") && (op == "slli" || op == "srli" || op == "srai")
+            ? QStringList{"0", "1", "15", "31"}
+            : QStringList{"-2048", "-1", "0", "1", "2047"};
     QString src = ".text\n";
     for (const auto &a : values) {
       for (const auto &imm : immediates) {
         src += QString("li t0, %1\n%2 t1, t0, %3\n%2 t1, t1, %3\n"
-                       "%2 x0, t1, %3\n").arg(a, op, imm);
+                       "%2 x0, t1, %3\n")
+                   .arg(a, op, imm);
       }
     }
     row(op, src);
@@ -228,7 +234,7 @@ void tst_rv3s::tst_instructions_data() {
     row(op, src);
   }
   for (const auto &op : {QString("beq"), QString("bne"), QString("blt"),
-                          QString("bge"), QString("bltu"), QString("bgeu")}) {
+                         QString("bge"), QString("bltu"), QString("bgeu")}) {
     QString src = ".text\n";
     unsigned label = 0;
     for (const auto &a : values) {
@@ -236,30 +242,35 @@ void tst_rv3s::tst_instructions_data() {
         src += QString("li t0, %1\nli t1, %2\n%3 t0, t1, taken%4\n"
                        "addi s0, s0, 1\njal x0, done%4\n"
                        "taken%4:\naddi s1, s1, 1\ndone%4:\n")
-                   .arg(a, b, op).arg(label++);
+                   .arg(a, b, op)
+                   .arg(label++);
       }
     }
     // Bind the last done label to an instruction, not end-of-section.
     src += "addi x0, x0, 0\n";
     row(op, src);
   }
-  for (const auto &op : {QString("lb"), QString("lbu"), QString("lh"),
-                          QString("lhu"), QString("lw"), QString("sb"),
-                          QString("sh"), QString("sw")}) {
+  for (const auto &op :
+       {QString("lb"), QString("lbu"), QString("lh"), QString("lhu"),
+        QString("lw"), QString("sb"), QString("sh"), QString("sw")}) {
     QString src = ".data\nbuffer: .word 0x80ff7f01, 0x8000ffff, 0, 0\n"
                   ".text\nla s0, buffer\naddi s0, s0, 8\n";
     const bool load = op.startsWith("l");
-    const int width = op.endsWith("b") || op == "lbu" ? 1 :
-                      op.endsWith("h") || op == "lhu" ? 2 : 4;
+    const int width = op.endsWith("b") || op == "lbu"   ? 1
+                      : op.endsWith("h") || op == "lhu" ? 2
+                                                        : 4;
     for (int offset = -8; offset < 8; offset += width) {
       if (load) {
         src += QString("%1 t0, %2(s0)\nadd t1, t0, t0\n"
-                       "%1 x0, %2(s0)\n").arg(op).arg(offset);
+                       "%1 x0, %2(s0)\n")
+                   .arg(op)
+                   .arg(offset);
       } else {
         for (const auto &value : values) {
           src += QString("li t0, %1\n%2 t0, %3(s0)\nlw t1, -8(s0)\n"
                          "lw t2, -4(s0)\nlw t3, 0(s0)\nlw t4, 4(s0)\n")
-                     .arg(value, op).arg(offset);
+                     .arg(value, op)
+                     .arg(offset);
         }
       }
     }
@@ -277,11 +288,11 @@ void tst_rv3s::tst_instructions_data() {
   row("backward-loop", ".text\naddi t0, x0, 20\nloop:\n"
                        "addi s0, s0, 1\naddi t0, t0, -1\nbne t0, x0, loop\n");
   row("load-store-hazards", ".data\nbuffer: .word 0, 0, 0, 0\n.text\n"
-       "la s0, buffer\nli t0, 0x8000ffff\nsw t0, 0(s0)\n"
-       "lw t1, 0(s0)\nsw t1, 4(s0)\nlw t2, 4(s0)\n"
-       "beq t1, t2, equal\nsw x0, 0(s0)\nequal:\n"
-       "la t3, buffer\nsw t3, 8(s0)\nlw t4, 8(s0)\n"
-       "lw t5, 0(t4)\nadd t6, t5, t2\n");
+                            "la s0, buffer\nli t0, 0x8000ffff\nsw t0, 0(s0)\n"
+                            "lw t1, 0(s0)\nsw t1, 4(s0)\nlw t2, 4(s0)\n"
+                            "beq t1, t2, equal\nsw x0, 0(s0)\nequal:\n"
+                            "la t3, buffer\nsw t3, 8(s0)\nlw t4, 8(s0)\n"
+                            "lw t5, 0(t4)\nadd t6, t5, t2\n");
 }
 
 void tst_rv3s::tst_instructions() {
@@ -332,7 +343,7 @@ end0:
   QCOMPARE(reg(6), reg(19));  // t1 == &jal_tgt     (jal target)
   QCOMPARE(reg(29), reg(18)); // t4 == &jalr_tgt    (jalr target)
   QCOMPARE(reg(0), VInt(0));
-  QCOMPARE(reg(12), VInt(8)); // sequential fetch after redirects
+  QCOMPARE(reg(12), VInt(8));              // sequential fetch after redirects
   for (unsigned idx : {5u, 28u, 30u, 31u}) // t0, t3, t5, t6: flushed
     QVERIFY2(!wasWritten(r.written, idx), "Flushed instruction wrote back");
   QVERIFY(!wasWritten(r.written, 0));
@@ -391,10 +402,10 @@ void tst_rv3s::tst_riscv_tests_rv32i() {
   // Explicit allowlist: do not silently select M/F fixtures or silently
   // change coverage when files are added to the upstream test directory.
   const QStringList tests = {
-      "add.s", "addi.s", "and.s", "andi.s", "brk_syscall.s", "jalr.s",
-      "lui.s", "or.s", "ori.s", "simple.s", "sll.s", "slli.s", "slt.s",
-      "slti.s", "sltiu.s", "sltu.s", "sra.s", "srai.s", "srl.s", "srli.s",
-      "sub.s", "xor.s", "xori.s"};
+      "add.s", "addi.s", "and.s",   "andi.s",   "brk_syscall.s", "jalr.s",
+      "lui.s", "or.s",   "ori.s",   "simple.s", "sll.s",         "slli.s",
+      "slt.s", "slti.s", "sltiu.s", "sltu.s",   "sra.s",         "srai.s",
+      "srl.s", "srli.s", "sub.s",   "xor.s",    "xori.s"};
   for (const auto &test : tests) {
     qInfo() << "Running" << test;
     QFile f(dir.filePath(test));
