@@ -44,6 +44,10 @@ CMAKE_PREFIX_PATH=/path/to/Qt/6.9.3/gcc_64 bash docs_CN/run-rv3s-regression.sh b
 
 另有向后循环、load→运算/store/branch/地址依赖、跳转冲刷、load 气泡和 ECALL 暂停场景。原有 JAL/JALR 专项继续逐周期检查 `W.pc+4` 和无效流水槽写回。
 
+### SYSTEM 共享译码兼容性
+
+`tst_system_decode()` 使用 ECALL、EBREAK、MRET 和 CSRRW 的原始编码，检查 RV3S 与单周期参考模型均进入宿主 ECALL 回调，并比较调用次数及退休状态。这验证的是移除 SYSTEM 过滤后的共享译码行为，不是 EBREAK、MRET 或 CSR 的标准语义支持。
+
 ### 现有测试程序
 
 另运行显式列出的 23 个随仓库附带的 RV32I 汇编程序，检查各程序的成功退出状态。这部分不是逐条差分；测试文件缺失或汇编失败会使测试失败。列表在 `tst_riscv_tests_rv32i()` 中维护，避免静默跳过错误或误选 M/F 扩展程序。

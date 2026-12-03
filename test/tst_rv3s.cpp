@@ -47,6 +47,7 @@ private slots:
   void tst_instructions();
   void tst_jal_jalr_link();
   void tst_link_under_stall();
+  void tst_system_decode();
   void tst_riscv_tests_rv32i();
 };
 
@@ -394,6 +395,22 @@ last:
     QVERIFY2(!wasWritten(r.written, idx), "Flushed instruction wrote back");
   QCOMPARE(r.linkWrites, 3u);
   compareWithReference(src, r);
+}
+
+// SYSTEM encodings follow the shared decoder, not privileged ISA semantics.
+// Use raw words because the assembler does not expose all these mnemonics.
+void tst_rv3s::tst_system_decode() {
+  for (const auto *encoding : {"0x00000073", "0x00100073", "0x30200073",
+                               "0x300110f3"}) { // ECALL, EBREAK, MRET, CSRRW
+    const QString src = QString(".text\naddi a7, x0, 1\n.word %1\n"
+                                "addi s0, x0, 7\n").arg(encoding);
+    const Result result = run(ProcessorID::RV32_3S, src);
+    QVERIFY(!QTest::currentTestFailed());
+    QVERIFY(result.syscalls > 0);
+    QCOMPARE(result.regs.at(8), VInt(7));
+    compareWithReference(src, result);
+    QVERIFY(!QTest::currentTestFailed());
+  }
 }
 
 // Run the bundled RV32I riscv-tests (no M/F/C) on RV3S.

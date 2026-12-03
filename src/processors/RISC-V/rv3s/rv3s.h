@@ -94,14 +94,12 @@ public:
 
     // Instruction decode
     fe_reg->instr_out >> decode->instr;
-    decode->opcode >> sysfilter->opcode;
-    fe_reg->instr_out >> sysfilter->instr;
 
     // Control signal generation
-    sysfilter->opcode_out >> control->opcode;
+    decode->opcode >> control->opcode;
 
     // Immediate generation
-    sysfilter->opcode_out >> immediate->opcode;
+    decode->opcode >> immediate->opcode;
     fe_reg->instr_out >> immediate->instr;
 
     // Register file read (write connections from W stage below)
@@ -171,7 +169,7 @@ public:
     control->mem_do_write_ctrl >> ew_reg->mem_do_write_in;
     control->mem_do_read_ctrl >> ew_reg->mem_do_read_in;
     control->mem_ctrl >> ew_reg->mem_op_in;
-    sysfilter->opcode_out >> ew_reg->opcode_in;
+    decode->opcode >> ew_reg->opcode_in;
     fe_reg->valid_out >> ew_reg->valid_in;
 
     // ============================================================
@@ -205,7 +203,7 @@ public:
     // ============================================================
     // Hazard Control Unit
     // ============================================================
-    sysfilter->opcode_out >> hz->opcode;
+    decode->opcode >> hz->opcode;
     control->mem_do_read_ctrl >> hz->ex_mem_read;
     controlflow_or->out >> hz->controlflow;
     ew_reg->valid_out >> hz->w_valid;
@@ -215,7 +213,7 @@ public:
     // ============================================================
     // System Call Checker
     // ============================================================
-    sysfilter->opcode_out >> ecallChecker->opcode;
+    decode->opcode >> ecallChecker->opcode;
     ecallChecker->setSyscallCallback(&trapHandler);
     hz->stallEcall >> ecallChecker->stallEcallHandling;
   }
@@ -229,7 +227,6 @@ public:
   SUBCOMPONENT(branch, TYPE(Branch<XLEN>));
   SUBCOMPONENT(pc_4, Adder<XLEN>);    // F: sequential fetch PC+4
   SUBCOMPONENT(wb_pc_4, Adder<XLEN>); // W: JAL/JALR link = ew_reg.pc + 4
-  SUBCOMPONENT(sysfilter, RV3SSysFilter);
   SUBCOMPONENT(bypass1, TYPE(RV3SBypass<XLEN>));
   SUBCOMPONENT(bypass2, TYPE(RV3SBypass<XLEN>));
 
