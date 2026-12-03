@@ -40,13 +40,11 @@ class RV3S_FE_PC : public Component {
 public:
   RV3S_FE_PC(const std::string &name, SimComponent *parent)
       : Component(name, parent) {
-    setDescription("F/E pipeline register: PC and PC+4");
-    CONNECT_REGISTERED_CLEN_INPUT(pc,  clear, enable);
-    CONNECT_REGISTERED_CLEN_INPUT(pc4, clear, enable);
+    setDescription("F/E pipeline register: PC");
+    CONNECT_REGISTERED_CLEN_INPUT(pc, clear, enable);
   }
 
-  REGISTERED_CLEN_INPUT(pc,  XLEN);
-  REGISTERED_CLEN_INPUT(pc4, XLEN);
+  REGISTERED_CLEN_INPUT(pc, XLEN);
 
   INPUTPORT(enable, 1);
   INPUTPORT(clear, 1);
@@ -63,7 +61,6 @@ public:
       : Component(name, parent) {
     setDescription("E/W pipeline register");
     CONNECT_REGISTERED_CLEN_INPUT(pc,             clear, enable);
-    CONNECT_REGISTERED_CLEN_INPUT(pc4,            clear, enable);
     CONNECT_REGISTERED_CLEN_INPUT(alures,         clear, enable);
     CONNECT_REGISTERED_CLEN_INPUT(r2,             clear, enable);
     CONNECT_REGISTERED_CLEN_INPUT(reg_wr_src_ctrl,clear, enable);
@@ -78,7 +75,6 @@ public:
 
   // Data
   REGISTERED_CLEN_INPUT(pc,             XLEN);
-  REGISTERED_CLEN_INPUT(pc4,            XLEN);
   REGISTERED_CLEN_INPUT(alures,         XLEN);
   REGISTERED_CLEN_INPUT(r2,             XLEN);
 

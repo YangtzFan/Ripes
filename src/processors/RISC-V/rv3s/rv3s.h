@@ -77,7 +77,6 @@ public:
     // ============================================================
     // pc: parallel PC register, sits beside fe_reg in the layout
     next_pc_reg->out >> pc->pc_in;
-    pc_4->out >> pc->pc4_in;
     hz->feEnable >> pc->enable;
     hz->feClear >> *efsc_or->in[0];
     ecallChecker->syscallExit >> *efsc_or->in[1];
@@ -161,8 +160,7 @@ public:
     hz->ewClear >> ew_reg->clear;
     
     // Data forwarded from E stage
-    pc->pc_out  >> ew_reg->pc_in;
-    pc->pc4_out >> ew_reg->pc4_in;
+    pc->pc_out >> ew_reg->pc_in;
     alu->res >> ew_reg->alures_in;      // Memory address or ALU result
     bypass2->out >> ew_reg->r2_in;      // Store data (rs2)
     
@@ -187,11 +185,16 @@ public:
     ew_reg->r2_out >> data_mem->data_in;
     ew_reg->mem_op_out >> data_mem->op;
     data_mem->mem->setMemory(m_memory);
-    
+
+    // Link address (riscv-mini WB_PC4 = ew_reg.pc + 4): computed in W from
+    // the PC of the instruction being written back.
+    ew_reg->pc_out >> wb_pc_4->op1;
+    4 >> wb_pc_4->op2;
+
     // Register write-back data selection
     data_mem->data_out >> reg_wr_src->get(RegWrSrc::MEMREAD);  // Load result
     ew_reg->alures_out >> reg_wr_src->get(RegWrSrc::ALURES);   // ALU result
-    ew_reg->pc4_out >> reg_wr_src->get(RegWrSrc::PC4);         // JAL/JALR link
+    wb_pc_4->out >> reg_wr_src->get(RegWrSrc::PC4);            // JAL/JALR link
     ew_reg->reg_wr_src_ctrl_out >> reg_wr_src->select;
     
     // Register file write (connected to E stage register file)
@@ -224,7 +227,8 @@ public:
   SUBCOMPONENT(immediate, TYPE(Immediate<XLEN>));
   SUBCOMPONENT(decode, TYPE(Decode<XLEN>));
   SUBCOMPONENT(branch, TYPE(Branch<XLEN>));
-  SUBCOMPONENT(pc_4, Adder<XLEN>);
+  SUBCOMPONENT(pc_4, Adder<XLEN>);    // F: sequential fetch PC+4
+  SUBCOMPONENT(wb_pc_4, Adder<XLEN>); // W: JAL/JALR link = ew_reg.pc + 4
   SUBCOMPONENT(sysfilter, RV3SSysFilter);
   SUBCOMPONENT(bypass1, TYPE(RV3SBypass<XLEN>));
   SUBCOMPONENT(bypass2, TYPE(RV3SBypass<XLEN>));

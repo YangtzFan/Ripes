@@ -121,6 +121,23 @@
             "User hidden": false,
             "Component border": []
         },
+        "wb_pc_4": {
+            "Top name": "wb_pc_4",
+            "Rect": {
+                "x": 0,
+                "y": 0,
+                "w": 5,
+                "h": 5
+            },
+            "rot": 0,
+            "Pos": {
+                "x": 1180,
+                "y": 270
+            },
+            "Visible": true,
+            "User hidden": false,
+            "Component border": []
+        },
         "instr_mem": {
             "Top name": "instr_mem",
             "Rect": {
