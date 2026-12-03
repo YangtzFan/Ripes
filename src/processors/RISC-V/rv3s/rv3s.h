@@ -22,11 +22,19 @@
 #include "processors/RISC-V/rv5s_no_fw_hz/rv5s_no_fw_hz_ifid.h"
 
 #include "rv3s_hazard.h"
-#include "rv3s_units.h"
+#include "rv3s_bypass.h"
 
 namespace vsrtl {
 namespace core {
 using namespace Ripes;
+
+/// Select between the normal next-PC and holding the current fetch PC
+/// (riscv-mini PC_0, used after a load to insert a bubble).
+enum class RV3SPcHold { NEXT = 0, HOLD = 1 };
+
+/// Three-way PC source for the extended pc_select MUX.
+/// Priority (encoded by hz->pcSel): HOLD > ALU > PC4.
+enum class RV3SPcSrc { PC4 = 0, ALU = 1, HOLD = 2 };
 
 /**
  * RV32I three-stage pipeline modelled after riscv-mini: Fetch -> Execute ->
@@ -48,7 +56,7 @@ public:
     decode->setISA(m_enabledISA);
 
     // ============================================================
-    // Fetch Stage: next_pc_reg + combinational fetch logic
+    // F Stage: combinational fetch logic + next_pc_reg
     // ============================================================
 
     hz->pcSel >> pc_select->select;
@@ -60,11 +68,9 @@ public:
     0 >> next_pc_reg->clear;
     1 >> next_pc_reg->enable;
 
-    // PC+4 calculation
     next_pc_reg->out >> pc_4->op1;
     4 >> pc_4->op2;
 
-    // Instruction memory: asynchronous read
     next_pc_reg->out >> instr_mem->addr;
     instr_mem->setMemory(m_memory);
 
@@ -72,14 +78,14 @@ public:
     // F/E Pipeline Register (fe_reg + pc)
     // ============================================================
 
-    next_pc_reg->out >> pc->in;
-    1 >> pc->enable;
     hz->feClear >> *efsc_or->in[0];
     ecallChecker->syscallExit >> *efsc_or->in[1];
+
+    next_pc_reg->out >> pc->in;
+    1 >> pc->enable;
     efsc_or->out >> pc->clear;
 
     instr_mem->data_out >> fe_reg->instr_in;
-    // The execute PC is kept in the separate pc register for the layout.
     0 >> fe_reg->pc_in;
     0 >> fe_reg->pc4_in;
     1 >> fe_reg->valid_in;
@@ -87,22 +93,17 @@ public:
     efsc_or->out >> fe_reg->clear;
 
     // ============================================================
-    // Execute Stage: fe_reg + combinational execute logic
+    // E Stage: fe_reg + combinational execute logic
     // ============================================================
 
-    // Instruction decode
     fe_reg->instr_out >> decode->instr;
-
-    // Control signal generation
-    decode->opcode >> control->opcode;
-
-    // Immediate generation
-    decode->opcode >> immediate->opcode;
     fe_reg->instr_out >> immediate->instr;
 
-    // Register file read (write connections from W stage below)
+    decode->opcode >> control->opcode;
+    decode->opcode >> immediate->opcode;
     decode->r1_reg_idx >> registerFile->r1_addr;
     decode->r2_reg_idx >> registerFile->r2_addr;
+
     registerFile->setMemory(m_regMem);
 
     // WB -> E bypass for rs1 (only ALU results)
@@ -249,7 +250,7 @@ public:
   SUBCOMPONENT(data_mem, TYPE(RVMemory<XLEN, XLEN>));
 
   // Hazard / flush control
-  SUBCOMPONENT(hz, RV3SHazardUnit);
+  SUBCOMPONENT(hz, TYPE(RV3SHazardUnit<RV3SPcSrc>));
 
   // Gates: br_and = branch && taken, controlflow_or = taken branch or jump
   SUBCOMPONENT(br_and, TYPE(And<1, 2>));
