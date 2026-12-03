@@ -39,7 +39,8 @@ private:
     unsigned syscalls = 0;
   };
 
-  Result run(ProcessorID id, const QString &src);
+  Result run(ProcessorID id, const QString &src,
+             const std::function<void()> &syscall = {});
   void compareWithReference(const QString &src, const Result &r3);
 
 private slots:
@@ -48,12 +49,15 @@ private slots:
   void tst_jal_jalr_link();
   void tst_link_under_stall();
   void tst_system_decode();
+  void tst_ecall_writeback();
+  void tst_ecall_propagation();
   void tst_riscv_tests_rv32i();
 };
 
 static constexpr unsigned s_maxCycles = 100000;
 
-tst_rv3s::Result tst_rv3s::run(ProcessorID id, const QString &src) {
+tst_rv3s::Result tst_rv3s::run(ProcessorID id, const QString &src,
+                               const std::function<void()> &syscall) {
   Result res;
   ProcessorHandler::selectProcessor(id, {});
   const auto program = ProcessorHandler::getAssembler()->assembleRaw(src);
@@ -64,8 +68,10 @@ tst_rv3s::Result tst_rv3s::run(ProcessorID id, const QString &src) {
     return res;
   }
   // Deterministic host ECALL stub: compare invocation count, not host I/O.
-  ProcessorHandler::getProcessorNonConst()->trapHandler = [&res] {
+  ProcessorHandler::getProcessorNonConst()->trapHandler = [&res, &syscall] {
     res.syscalls++;
+    if (syscall)
+      syscall();
   };
   ProcessorHandler::get()->loadProgram(
       std::make_shared<Program>(program.program));
@@ -352,7 +358,7 @@ end0:
   compareWithReference(src, r);
 }
 
-// Links produced around load bubbles and ECALL stalls.
+// Links produced around load bubbles and W-stage ECALL handling.
 void tst_rv3s::tst_link_under_stall() {
   const QString src = R"(
 .data
@@ -387,7 +393,7 @@ last:
   auto reg = [&](unsigned i) { return r.regs.at(i); };
   QCOMPARE(reg(1), reg(8));   // ra == &after1   (jal after load bubble)
   QCOMPARE(reg(7), reg(9));   // t2 == &after2   (jalr on load result)
-  QCOMPARE(reg(22), reg(21)); // s6 == &after3   (jal after ecall stall)
+  QCOMPARE(reg(22), reg(21)); // s6 == &after3   (jal after ecall)
   QCOMPARE(reg(11), reg(21)); // link visible to following instructions
   QCOMPARE(reg(12), reg(8));
   QCOMPARE(reg(0), VInt(0));
@@ -403,7 +409,8 @@ void tst_rv3s::tst_system_decode() {
   for (const auto *encoding : {"0x00000073", "0x00100073", "0x30200073",
                                "0x300110f3"}) { // ECALL, EBREAK, MRET, CSRRW
     const QString src = QString(".text\naddi a7, x0, 1\n.word %1\n"
-                                "addi s0, x0, 7\n").arg(encoding);
+                                "addi s0, x0, 7\n")
+                            .arg(encoding);
     const Result result = run(ProcessorID::RV32_3S, src);
     QVERIFY(!QTest::currentTestFailed());
     QVERIFY(result.syscalls > 0);
@@ -411,6 +418,141 @@ void tst_rv3s::tst_system_decode() {
     compareWithReference(src, result);
     QVERIFY(!QTest::currentTestFailed());
   }
+}
+
+// Host callbacks must see committed arguments, run in W, and make return
+// registers/memory visible to the immediately following instruction. Exit must
+// squash younger stores, register writes, jumps and ECALLs.
+void tst_rv3s::tst_ecall_writeback() {
+  const QString src = R"(
+.data
+buffer: .word 0
+.text
+    la s0, buffer
+    addi a0, x0, 7
+    addi a7, x0, 1
+    ecall
+    addi s1, a0, 1
+    addi a7, x0, 2
+    ecall
+    sw a0, 0(s0)
+    addi a7, x0, 3
+    ecall
+    lw s2, 0(s0)
+    addi a7, x0, 4
+    ecall
+    bne a0, x0, wrong
+    addi s3, x0, 9
+    jal x0, done
+wrong:
+    addi s3, x0, 99
+done:
+    addi a0, x0, 10
+    ecall
+    addi a7, x0, 10
+    ecall
+    addi s4, x0, 99
+)";
+  std::vector<VInt> services;
+  const Result r = run(ProcessorID::RV32_3S, src, [&] {
+    auto *p = dynamic_cast<RV3S32 *>(ProcessorHandler::getProcessorNonConst());
+    QVERIFY(p != nullptr);
+    QVERIFY(p->ew_reg->valid_out.uValue());
+    QCOMPARE(p->ew_reg->opcode_out.eValue<RVInstr>(), RVInstr::ECALL);
+    QCOMPARE(p->ecallChecker->stallEcallHandling.uValue(), VInt(0));
+    const VInt service = p->getRegister(RVISA::GPR, 17);
+    services.push_back(service);
+    if (service == 1) {
+      QCOMPARE(p->getRegister(RVISA::GPR, 10), VInt(7));
+      p->setRegister(RVISA::GPR, 10, 41);
+    } else if (service == 2) {
+      p->setRegister(RVISA::GPR, 10, 55);
+    } else if (service == 3) {
+      QCOMPARE(ProcessorHandler::getMemory().readMemConst(
+                   p->getRegister(RVISA::GPR, 8), 4),
+               VInt(55));
+      ProcessorHandler::writeMem(p->getRegister(RVISA::GPR, 8), 77, 4);
+    } else if (service == 4) {
+      p->setRegister(RVISA::GPR, 10, 0);
+    } else if (service == 10) {
+      p->finalize(RipesProcessor::FinalizeReason::exitSyscall);
+    }
+  });
+  QVERIFY(!QTest::currentTestFailed());
+  QCOMPARE(services, (std::vector<VInt>{1, 2, 3, 4, 4, 10}));
+  QCOMPARE(r.regs.at(9), VInt(42));  // ALU consumes returned a0
+  QCOMPARE(r.regs.at(18), VInt(77)); // load consumes host-written memory
+  QCOMPARE(r.regs.at(19), VInt(9));  // branch sees returned a0
+  QCOMPARE(r.regs.at(20), VInt(0));  // exit squashes younger register write
+
+  for (const QString &younger :
+       {QString("sw a0, 0(s0)"), QString("ecall"), QString("jal ra, target")}) {
+    const QString exitSrc = ".data\nbuffer: .word 123\n.text\n"
+                            "la s0, buffer\naddi a0, x0, 99\n"
+                            "addi a7, x0, 10\necall\n" +
+                            younger + "\ntarget:\naddi s1, x0, 99\n";
+    const Result exited = run(ProcessorID::RV32_3S, exitSrc, [&] {
+      ProcessorHandler::getProcessorNonConst()->finalize(
+          RipesProcessor::FinalizeReason::exitSyscall);
+    });
+    QVERIFY(!QTest::currentTestFailed());
+    QCOMPARE(exited.syscalls, 1u);
+    QCOMPARE(exited.regs.at(1), VInt(0));
+    QCOMPARE(exited.regs.at(9), VInt(0));
+    QCOMPARE(exited.memory.at(exited.regs.at(8)), 123u);
+  }
+}
+
+void tst_rv3s::tst_ecall_propagation() {
+  ProcessorHandler::selectProcessor(ProcessorID::RV32_3S, {});
+  const auto assembled = ProcessorHandler::getAssembler()->assembleRaw(
+      ".text\naddi a7, x0, 1\necall\naddi s0, x0, 7\n");
+  QVERIFY(assembled.errors.size() == 0);
+  auto *p = dynamic_cast<RV3S32 *>(ProcessorHandler::getProcessorNonConst());
+  QVERIFY(p != nullptr);
+  unsigned calls = 0;
+  // Keep capture storage alive even if a test assertion returns early.
+  auto count = std::make_shared<unsigned>(0);
+  p->trapHandler = [count] { ++*count; };
+  ProcessorHandler::get()->loadProgram(
+      std::make_shared<Program>(assembled.program));
+  RipesSettings::getObserver(RIPES_GLOBALSIGNAL_REQRESET)->trigger();
+  p->setReverseStackSize(32);
+  while (*count == 0 && p->getCycleCount() < 20)
+    p->RipesProcessor::clock();
+  QCOMPARE(*count, 1u);
+  p->propagate();
+  p->setRegister(RVISA::GPR, 10, 123);
+  p->propagate();
+  QCOMPARE(*count, 1u); // no repeated call while ECALL remains in W
+  p->RipesProcessor::clock();
+  calls = *count;
+  QVERIFY(p->canReverse());
+  p->reverse();
+  QCOMPARE(*count, calls); // reverse restores W=ECALL without a host call
+  QCOMPARE(p->ew_reg->opcode_out.eValue<RVInstr>(), RVInstr::ECALL);
+  p->RipesProcessor::clock();
+  QCOMPARE(*count, calls + 1); // forward replay handles the restored ECALL
+  p->trapHandler = [] {};
+
+  // A SYSTEM word in non-executable data adjacent to .text must not call host
+  // while the pipeline drains beyond the last executable instruction.
+  ProcessorHandler::selectProcessor(ProcessorID::RV32_3S, {});
+  const auto dataProgram = ProcessorHandler::getAssembler()->assembleRaw(
+      ".text\naddi s0, x0, 1\n.data\n.word 0x00000073\n");
+  QVERIFY(dataProgram.errors.size() == 0);
+  auto program = std::make_shared<Program>(dataProgram.program);
+  program->sections.at(".data").address = 4;
+  p = dynamic_cast<RV3S32 *>(ProcessorHandler::getProcessorNonConst());
+  *count = 0;
+  p->trapHandler = [count] { ++*count; };
+  ProcessorHandler::get()->loadProgram(program);
+  RipesSettings::getObserver(RIPES_GLOBALSIGNAL_REQRESET)->trigger();
+  while (!p->finished() && p->getCycleCount() < 20)
+    p->RipesProcessor::clock();
+  QVERIFY(p->finished());
+  QCOMPARE(*count, 0u);
+  p->trapHandler = [] {};
 }
 
 // Run the bundled RV32I riscv-tests (no M/F/C) on RV3S.

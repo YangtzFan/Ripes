@@ -32,8 +32,7 @@ using namespace Ripes;
  * control flow. Write-back performs the data memory access and the register
  * write. Instruction and data memory are Ripes memories (no cache).
  */
-template <typename XLEN_T>
-class RV3S : public RipesVSRTLProcessor {
+template <typename XLEN_T> class RV3S : public RipesVSRTLProcessor {
   static_assert(std::is_same<uint32_t, XLEN_T>::value,
                 "The 3-stage model only supports RV32");
   static constexpr unsigned XLEN = sizeof(XLEN_T) * CHAR_BIT;
@@ -77,7 +76,7 @@ public:
     // ============================================================
     // pc: parallel PC register, sits beside fe_reg in the layout
     next_pc_reg->out >> pc->pc_in;
-    hz->feEnable >> pc->enable;
+    1 >> pc->enable;
     hz->feClear >> *efsc_or->in[0];
     ecallChecker->syscallExit >> *efsc_or->in[1];
     efsc_or->out >> pc->clear;
@@ -85,7 +84,7 @@ public:
     // fe_reg: instruction and valid bit
     instr_mem->data_out >> fe_reg->instr_in;
     1 >> fe_reg->valid_in;
-    hz->feEnable >> fe_reg->enable;
+    1 >> fe_reg->enable;
     efsc_or->out >> fe_reg->clear;
 
     // ============================================================
@@ -155,7 +154,8 @@ public:
     // Latches: ALU result, store data, memory/register write controls
     // ============================================================
     1 >> ew_reg->enable;
-    hz->ewClear >> ew_reg->clear;
+    // An exiting W-stage ECALL must discard the younger E-stage instruction.
+    ecallChecker->syscallExit >> ew_reg->clear;
 
     // Data forwarded from E stage
     pc->pc_out >> ew_reg->pc_in;
@@ -203,19 +203,16 @@ public:
     // ============================================================
     // Hazard Control Unit
     // ============================================================
-    decode->opcode >> hz->opcode;
     control->mem_do_read_ctrl >> hz->ex_mem_read;
     controlflow_or->out >> hz->controlflow;
-    ew_reg->valid_out >> hz->w_valid;
-    ew_reg->reg_do_write_out >> hz->w_wen;
-    ew_reg->wr_reg_idx_out >> hz->w_idx;
 
     // ============================================================
-    // System Call Checker
+    // System Call Checker: W-stage opcode, after all older writes.
+    // Cleared pipeline slots carry RVInstr::NOP, not ECALL.
     // ============================================================
-    decode->opcode >> ecallChecker->opcode;
-    ecallChecker->setSyscallCallback(&trapHandler);
-    hz->stallEcall >> ecallChecker->stallEcallHandling;
+    ew_reg->opcode_out >> ecallChecker->opcode;
+    ecallChecker->setSyscallCallback(&m_syscallCallback);
+    0 >> ecallChecker->stallEcallHandling;
   }
 
   // Datapath components
@@ -318,16 +315,14 @@ public:
     stageValid &= isExecutableAddress(getPcForStage(stage));
 
     // While draining after an exit syscall, nothing new is fetched.
-    if (stage.index() < EXEC) {
+    if (stage.index() < WRITEBACK) {
       stageValid &= !ecallChecker->isSysCallExiting();
     }
 
     StageInfo::State state = StageInfo::State::None;
     switch (stage.index()) {
     case EXEC:
-      if (hz->stallEcall.uValue() == 1) {
-        state = StageInfo::State::Stalled;
-      } else if (m_cycleCount > EXEC && fe_reg->valid_out.uValue() == 0) {
+      if (m_cycleCount > EXEC && fe_reg->valid_out.uValue() == 0) {
         state = StageInfo::State::Flushed;
       }
       break;
@@ -389,6 +384,9 @@ public:
   }
 
   void clockProcessor() override {
+    // A W-stage ECALL restored by reverse is handled only on forward execution.
+    if (handleSyscall())
+      propagateDesign(); // Refresh exit clear signals before registers save.
     // An instruction retires when a valid instruction leaves W.
     if (ew_reg->valid_out.uValue() != 0 &&
         isExecutableAddress(ew_reg->pc_out.uValue())) {
@@ -402,7 +400,10 @@ public:
       ecallChecker->setSysCallExiting(false);
       m_syscallExitCycle = -1;
     }
+    m_reversing = true;
     Design::reverse();
+    m_reversing = false;
+    m_lastSyscallCycle = -1;
     if (ew_reg->valid_out.uValue() != 0 &&
         isExecutableAddress(ew_reg->pc_out.uValue())) {
       m_instructionsRetired--;
@@ -411,6 +412,7 @@ public:
 
   void reset() override {
     ecallChecker->setSysCallExiting(false);
+    m_lastSyscallCycle = -1;
     Design::reset();
     m_syscallExitCycle = -1;
   }
@@ -436,6 +438,23 @@ public:
   }
 
 private:
+  bool handleSyscall() {
+    if (m_reversing || m_lastSyscallCycle == m_cycleCount ||
+        !ew_reg->valid_out.uValue() ||
+        ew_reg->opcode_out.template eValue<RVInstr>() != RVInstr::ECALL ||
+        !isExecutableAddress(ew_reg->pc_out.uValue()))
+      return false;
+    // Mark before invoking the host: it may repropagate by writing registers.
+    m_lastSyscallCycle = m_cycleCount;
+    trapHandler();
+    return true;
+  }
+
+  // The shared checker guards nested calls; this wrapper also guards repeated
+  // propagation of the same W slot and suppresses callbacks during reverse.
+  std::function<void(void)> m_syscallCallback = [this] { handleSyscall(); };
+  long long m_lastSyscallCycle = -1;
+  bool m_reversing = false;
   long long m_syscallExitCycle = -1;
   std::shared_ptr<ISAInfoBase> m_enabledISA;
   ProcessorStructure m_structure = {{0, STAGECOUNT}};
