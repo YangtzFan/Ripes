@@ -10,6 +10,8 @@
 #include "../../ripesvsrtlprocessor.h"
 
 #include "processors/RISC-V/riscv.h"
+#include "processors/RISC-V/rv5s_no_fw_hz/rv5s_no_fw_hz_exmem.h"
+#include "processors/RISC-V/rv5s_no_fw_hz/rv5s_no_fw_hz_ifid.h"
 #include "processors/RISC-V/rv_alu.h"
 #include "processors/RISC-V/rv_branch.h"
 #include "processors/RISC-V/rv_control.h"
@@ -18,11 +20,9 @@
 #include "processors/RISC-V/rv_immediate.h"
 #include "processors/RISC-V/rv_memory.h"
 #include "processors/RISC-V/rv_registerfile.h"
-#include "processors/RISC-V/rv5s_no_fw_hz/rv5s_no_fw_hz_exmem.h"
-#include "processors/RISC-V/rv5s_no_fw_hz/rv5s_no_fw_hz_ifid.h"
 
-#include "rv3s_hazard.h"
 #include "rv3s_bypass.h"
+#include "rv3s_hazard.h"
 
 namespace vsrtl {
 namespace core {
@@ -42,7 +42,8 @@ enum class RV3SPcSrc { PC4 = 0, ALU = 1, HOLD = 2 };
  * control flow. Write-back performs the data memory access and the register
  * write. Instruction and data memory are Ripes memories (no cache).
  */
-template <typename XLEN_T> class RV3S : public RipesVSRTLProcessor {
+template <typename XLEN_T>
+class RV3S : public RipesVSRTLProcessor {
   static_assert(std::is_same<uint32_t, XLEN_T>::value,
                 "The 3-stage model only supports RV32");
   static constexpr unsigned XLEN = sizeof(XLEN_T) * CHAR_BIT;

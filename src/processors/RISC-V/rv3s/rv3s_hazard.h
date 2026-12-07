@@ -9,7 +9,8 @@ namespace core {
  * Combinational load-bubble and control-flow redirect logic for F/E/W.
  * ECALL is handled in W, after all older register writes have completed.
  */
-template <typename PcSrc> class RV3SHazardUnit : public Component {
+template <typename PcSrc>
+class RV3SHazardUnit : public Component {
 public:
   RV3SHazardUnit(const std::string &name, SimComponent *parent)
       : Component(name, parent) {
