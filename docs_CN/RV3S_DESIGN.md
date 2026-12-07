@@ -58,28 +58,55 @@ RV3S：下一地址 → next_pc_reg ─┬→ 异步 ROM ────→ F/E 指
 
 ### 2.4 数据旁路转发
 
+若相邻两条指令存在数据依赖，前一条指令处于 W 级，后一条指令已经进入 E 级，但前一条指令的结果尚未在本周期结束的时钟沿写入寄存器文件，因此需要把 W 级已保存的结果送到 E 级。
+
+riscv-mini 的寄存器文件没有在内部设置读端口数据旁路，而是在数据通路中通过两个 `Mux` 在寄存器读出值与流水寄存器待写入值之间选择。RV3S 沿用这一方式，将选择逻辑封装为 `src/processors/RISC-V/rv3s/rv3s_bypass.h` 中的 `RV3SBypass<XLEN>` 实例化为 `bypass1` 和 `bypass2` 用于处理 E 级的 `rs1` 和 `rs2`，连接到 ALU 操作数选择器的寄存器输入端，而寄存器文件不开启读端口数据旁路，设置 `readBypass=false`。
+
+| 端口 | 方向与位宽 | `bypassX` 的连接（X=1,2） | 功能 |
+| --- | --- | --- | --- |
+| `rs_idx` | 输入 5 位 | `decode->rX_reg_idx` | E 级源寄存器编号 |
+| `rf_val` | 输入 XLEN 位 | `registerFile->rX_out` | 寄存器文件读出值 |
+| `w_idx` | 输入 5 位 | `ew_reg->wr_reg_idx_out` | W 级目的寄存器编号 |
+| `w_valid` | 输入 1 位 | `ew_reg->valid_out` | W 级指令是否有效 |
+| `w_wen` | 输入 1 位 | `ew_reg->reg_do_write_out` | W 级指令是否写使能 |
+| `w_src` | 输入 `RegWrSrc` 枚举 | `ew_reg->reg_wr_src_ctrl_out` | 仅 ALU 结果允许旁路 |
+| `w_alu` | 输入 XLEN 位 | `ew_reg->alures_out` | W 级保存的 ALU 结果，旁路数据来源 |
+| `out` | 输出 XLEN 位 | 旁路选择后的 `rsX` 值 | 向 ALU 输出选择后的数据 |
+
+当同时满足以下条件，就会选择 W 级 ALU 结果：
+
+- E 级源寄存器编号 `rs_idx` 不为 0，保证读取 `x0` 不会被旁路覆盖；
+- W 级指令有效，即 `w_valid=1`；
+- W 级指令需要写寄存器，即 `w_wen=1`；
+- W 级目的寄存器编号 `w_idx` 等于 E 级源寄存器编号 `rs_idx`；
+- W 级写回来源 `w_src` 为 `RegWrSrc::ALURES`。
+
+`bypass1->out` 和 `bypass2->out` 连接到 `branch` 用于进行分支比较。`bypass2->out` 还单独连接到 `ew_reg->r2_in`，用于保存 store 待写入内存的数据。
+
 ### 2.5 数据冒险与 PC 更新
 
-RV3S 在 E 级读取操作数执行运算，在 W 级完成写回，如果上一条指令是 load，此时需要到 W 级才能获取到数据。若下一条指令与其相关，此时来不及通过数据旁路进行转发，将会触发 load-use 冒险。RV32S 在 E 级插入一个气泡，等待 load 指令执行完毕，再让后续指令进入 E 级。
+RV3S 在 E 级读取操作数执行运算，在 W 级完成写回，如果上一条指令是 load，此时需要到 W 级才能获取到数据。若下一条指令与其相关，此时来不及旁路转发，触发 load-use 冒险。RV32S 在 E 级插入一个气泡，等待 load 指令执行完毕，再让后续指令进入 E 级。若发生分支跳转重定向，还需清除 F 级上的错误指令。
 
 冒险控制模块 `hz` 由定义在 `rv3s_hazard.h` 中的类 `RV3SHazardUnit` 实例化，纯组合逻辑实现，其模块端口定义如下：
 
-- **`ex_mem_read`（输入，1 位）**：是否出现 load-use 冒险，用于在 E 级插入气泡。
-- **`controlflow`（输入，1 位）**：是否发生分支或跳转，用于重定向 PC 并冲刷 F 级。
-- **`pcSel`（输出，`RV3SPcSrc` 枚举）**：`next_pc_reg` 输入选择。
-- **`feClear`（输出，1 位）**：是否清空 F/E 寄存器，不让 F 级指令进入后续，即在 E 级插入气泡。
+- **`ex_mem_read`（输入 1 位）**：是否出现 load-use 冒险，用于在 E 级插入气泡。
+- **`controlflow`（输入 1 位）**：是否发生分支或跳转，用于重定向 PC 并冲刷 F 级。
+- **`pcSel`（输出 `RV3SPcSrc` 枚举）**：`next_pc_reg` 输入选择。
+- **`feClear`（输出 1 位）**：是否清空 F/E 寄存器，不让 F 级指令进入后续，即在 E 级插入气泡。
 
 `pcSel` 输出行为
 
 - 正常情况下选择 `PC4`，流水线正常推进；
-- E 级遇到 load 时选择 `HOLD`；
+- E 级为 load 时选择 `HOLD`；
 - 发生分支或跳转重定向时选择 `ALU`。
 
 `feClear` 输出行为
 
 - 正常情况下输出 0，流水线正常推进；
-- E 级遇到 load 时清空 F/E，但允许 E 级的 load 进入 W 级；
-- 发生分支或跳转重定向时清空 F/E。
+- E 级为 load 时清空 F/E，即在 E 级插入气泡；
+- 发生分支或跳转重定向时清空 F/E，即在 E 级插入气泡。
+
+需要注意的是，只要 E 级是 load 指令，riscv-mini 就会在 E 级插入气泡并停止更新 PC，而并不考虑是否确实存在数据冒险，这是一种简化设计，RV3S 也采用这种结构。
 
 load-use 冒险和分支跳转两个条件互斥，不会出现同时有效的情况，因此这里无需考虑优先级的问题。
 
@@ -105,9 +132,102 @@ RV3S 复用 Ripes 已有的寄存器组件，在时钟沿同步保存各级数�
 
 ### 3.2 指令与控制信号译码
 
+RV3S 在 E 级通过 `decode` 和 `control` 两个组合逻辑模块完成译码。`decode` 将 32 位指令转换为具体指令类型并提取指令字段，`control` 再根据指令类型生成数据通路所需的控制信号。
+
+`decode` 复用 `src/processors/RISC-V/rv_decode.h` 中的 `Decode<XLEN>`，RV3S 中实例化为 `Decode<32>`。输入来自 F/E 寄存器保存的指令，输出连接如下：
+
+| 端口 | 方向与位宽 | RV3S 中的连接 | 功能 |
+| ---- | ---------- | ------------- | ---- |
+| `instr` | 输入 32 位 | 接 `fe_reg->instr_out` | 输入 32 位指令 |
+| `opcode` | 输出 `RVInstr` 枚举 | 接 `control->opcode`、`immediate->opcode` 和 `ew_opcode_reg->in` | 指令译码结果 |
+| `r1_reg_idx` | 输出 5 位 | 接 `registerFile->r1_addr` 和 `bypass1->rs_idx` | `rs1` 字段 |
+| `r2_reg_idx` | 输出 5 位 | 接 `registerFile->r2_addr` 和 `bypass2->rs_idx` | `rs2` 字段 |
+| `wr_reg_idx` | 输出 5 位 | 接 `ew_reg->wr_reg_idx_in` | `rd` 字段 |
+
+`control` 复用 `src/processors/RISC-V/rv_control.h` 中的 `Control`，输入 `decode->opcode` 译码结果，其内通过各个 `do_*_ctrl()` 函数将指令类型映射为控制信号。输入端口 `opcode` 为 `RVInstr` 枚举，输出端口如下：
+
+| 端口 | 方向与位宽 | RV3S 中的连接 | 功能 |
+| --- | --- | --- | --- |
+| `opcode` | 输入 `RVInstr` 枚举 | 接 `decode->opcode` | 指令译码结果 |
+| `alu_op1_ctrl` | 输出 `AluSrc1` 枚举 | 接 `alu_op1_src->select` | ALU 第一操作数选择信号 |
+| `alu_op2_ctrl` | 输出 `AluSrc2` 枚举 | 接 `alu_op2_src->select` | ALU 第二操作数选择信号 |
+| `alu_ctrl` | 输出 `ALUOp` 枚举 | 接 `alu->ctrl` | ALU 运算类型 |
+| `comp_ctrl` | 输出 `CompOp` 枚举 | 接 `branch->comp_op` | 分支比较条件 |
+| `do_branch` | 输出 1 位 | 接 `br_and`，与 `branch->res` 相与 | 是否是条件分支指令 |
+| `do_jump` | 输出 1 位 | 接 `controlflow_or` | 是否是 `JAL`、`JALR` |
+| `reg_do_write_ctrl` | 输出 1 位 | `ew_reg->reg_do_write_in` | 是否在 W 级写寄存器 |
+| `reg_wr_src_ctrl` | 输出 `RegWrSrc` 枚举 | `ew_reg->reg_wr_src_ctrl_in` | 写回数据来源是 ALU 结果、load 数据还是 `PC+4` |
+| `mem_do_read_ctrl` | 输出 1 位 | 接 `ew_reg->mem_do_read_in` 和 `hz->ex_mem_read` | 是否是 load 指令 |
+| `mem_do_write_ctrl` | 输出 1 位 | `ew_reg->mem_do_write_in` | 是否在 W 级写 `data_mem` |
+| `mem_ctrl` | 输出 `MemOp` 枚举 | `ew_reg->mem_op_in` | 访问 `data_mem` 的宽度和符号扩展方式 |
+
+**控制信号与流水级对齐。** ALU、分支比较和跳转控制在 E 级直接使用；寄存器写使能、写回来源及访存控制则与目的寄存器编号、ALU 结果一起进入 `ew_reg`，在下一周期控制同一条指令的 W 级操作。例如，E 级正在执行 `ADD` 时，W 级仍可能在执行上一条 `LW`，因此 W 级必须使用 E/W 寄存器保存的控制信号。
+
+以 `lw x5, 8(x6)` 为例，`decode` 输出 `RVInstr::LW`、`rs1=6`、`rs2=0` 和 `rd=5`；`control` 选择寄存器值与立即数作为 ALU 输入，执行加法计算地址，同时输出 `mem_do_read_ctrl=1`、`mem_ctrl=MemOp::LW`、`reg_do_write_ctrl=1` 和 `reg_wr_src_ctrl=RegWrSrc::MEMREAD`。地址、目的寄存器编号及相应控制信号在时钟沿进入 E/W，随后由 W 级读取内存并写回 `x5`。
+
+共享译码器将未识别的指令映射为 `RVInstr::NOP`；对应控制默认关闭寄存器写入、内存写入、分支和跳转。SYSTEM 主操作码则统一映射为 `RVInstr::ECALL`，由 `ew_opcode_reg` 将该类型传到 W 级，再交给 `EcallChecker` 处理，具体见第 5.1 节。这是当前 Ripes 模型的处理约定，不构成完整的特权指令和非法指令异常实现。
+
 ### 3.3 寄存器文件
 
+RV3S 复用 `src/processors/RISC-V/rv_registerfile.h` 中的 `RegisterFile<XLEN, readBypass>`，在顶层实例化为 `RegisterFile<32, false>`，组件名为 `registerFile`。它提供 **32 个 32 位通用寄存器、两个异步读端口和一个同步写端口**：E 级同时读取 `rs1`、`rs2`，W 级将执行结果写回 `rd`，寄存器编号宽度为 5 位，禁止写入 `x0` 寄存器，且保证读 `x0` 永远得到 0。
+
+| 端口 | 方向与位宽 | RV3S 中的连接与作用 |
+| ---- | ---------- | ------------------- |
+| `r1_addr` | 输入 5 位 | 接 `decode->r1_reg_idx`，选择 E 级源寄存器 `rs1` |
+| `r2_addr` | 输入 5 位 | 接 `decode->r2_reg_idx`，选择 E 级源寄存器 `rs2` |
+| `r1_out` | 输出 32 位 | 接 `bypass1->rf_val`，读出寄存器 `rs1` 的值 |
+| `r2_out` | 输出 32 位 | 接 `bypass2->rf_val`，读出寄存器 `rs2` 的值 |
+| `wr_addr` | 输入 5 位 | 接 `ew_reg->wr_reg_idx_out`，写入 W 级的寄存器 `rd`  |
+| `data_in` | 输入 32 位 | 接 `reg_wr_src->out`，W 级的写回数据 |
+| `wr_en` | 输入 1 位 | 接 `ew_reg->reg_do_write_out`，写入使能信号 |
+
+实例化时指定参数 `readBypass=false` 表示不会在读写地址相同时把写数据 `data_in` 旁路到读端口。RV3S 参照 riscv-mini 专门设置 `bypass1`、`bypass2` 模块实现旁路转发。
+
 ### 3.4 立即数扩展
+
+RV3S 复用 `src/processors/RISC-V/rv_immediate.h` 中的 `Immediate<XLEN>`，实例化为 `Immediate<32>`，组件名为 `immediate`，纯组合逻辑，在 E 级根据 `decode` 译码得到的指令类型提取、拼接和扩展立即数字段。
+
+| 端口 | 方向与位宽 | RV3S 中的连接 | 功能 |
+| ---- | ---------- | ------------- | ---- |
+| `instr` | 输入 32 位 | 接 `fe_reg->instr_out` | 输入 32 位指令 |
+| `opcode` | 输入 `RVInstr` 枚举 | 接 `decode->opcode` | 指令译码结果 |
+| `imm` | 输出 32 位 | 接 `alu_op2_src` 的 `AluSrc2::IMM` 输入 | 输出扩展后的立即数 |
+
+立即数生成方式如下：
+
+- **I 型**
+    - `ADDI`、`SLTI`、`SLTIU`、`XORI`、`ORI`、`ANDI`、load、`JALR`
+    - 提取 `instr[31:20]`，然后符号扩展为 32 位
+- **S 型**
+    - `SB`、`SH`、`SW`
+    - 拼接 `{instr[31:25], instr[11:7]}`，然后符号扩展为 32 位
+- **B 型**
+    - `BEQ`、`BNE`、`BLT`、`BGE`、`BLTU`、`BGEU`
+    - 拼接 `{instr[31], instr[7], instr[30:25], instr[11:8], 1'b0}`，然后符号扩展为 32 位
+- **U 型**
+    - `LUI`、`AUIPC`
+    - 保留 `instr[31:12]`，并将低 12 位清零，生成 32 位立即数
+- **J 型**
+    - `JAL`
+    - 拼接 `{instr[31], instr[19:12], instr[20], instr[30:21], 0}`，然后符号扩展为 32 位
+- **移位量**
+    - `SLLI`、`SRLI`、`SRAI`
+    - 提取 `instr[24:20]`，然后零扩展为 32 位。
+
+不需要立即数的指令，默认输出 `0xDEADBEEF`。
+
+### 3.5 算术逻辑单元
+
+RV3S 复用 `src/processors/RISC-V/rv_alu.h` 中的 `ALU<XLEN>` 并实例化为 `ALU<32>`，组件名为 `alu`，纯组合逻辑，在 E 级根据操作码和两个操作数计算结果并保存至 E/W 流水寄存器，其 `opcode` 字段来自 `control` 的译码结果。
+
+| 端口 | 方向与位宽 | RV3S 中的连接 | 功能 |
+| --- | --- | --- | --- |
+| `ctrl` | 输入 `ALUOp` 枚举 | `control->alu_ctrl` | 加减、逻辑、移位、比较等运算 |
+| `op1` | 输入 32 位 | `alu_op1_src->out` | 提供第一个操作数 |
+| `op2` | 输入 32 位 | `alu_op2_src->out` | 提供第二个操作数 |
+| `res` | 输出 32 位 | 接 `ew_reg->alures_in` 和 `pc_select` 的 `ALU` 输入 | 输出运算结果 |
+
+ALU 前设置两个 `MUX`：`alu_op1_src` 和 `alu_op2_src`，选择信号来自 `control` 的译码结果。第一个选择器在 `bypass1->out` 与 `pc->out` 之间选择，第二个选择器在 `bypass2->out` 与 `immediate->imm` 之间选择。
 
 ## 第五章 系统组件
 
