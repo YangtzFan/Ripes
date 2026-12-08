@@ -54,7 +54,37 @@ RV3S：下一地址 → next_pc_reg ─┬→ 异步 ROM ────→ F/E 指
 
 ### 2.2 E 级执行
 
+E 级以 `fe_reg->instr_out` 为当前指令，以并列 PC 寄存器的 `pc->out` 为该指令地址，实现译码、寄存器读取、立即数扩展、ALU 运算和分支跳转判定。主要业务逻辑如下：
+
+- **译码与控制生成**：`decode` 提取具体指令类型及 `rs1`、`rs2`、`rd` 编号，`control` 据此产生 ALU、分支、访存和寄存器写回控制信号；`immediate` 从同一条指令中提取并扩展立即数。
+- **寄存器读取与旁路**：`registerFile` 异步读取两个源寄存器，`bypass1`、`bypass2` 再根据 W 级指令的目的寄存器及写回类型，选择寄存器读出值或 W 级 ALU 结果，得到实际使用的 `rs1`、`rs2` 值。
+- **操作数选择与运算**：`alu_op1_src` 在旁路后的 `rs1` 和 E 级 PC 之间选择，`alu_op2_src` 在旁路后的 `rs2` 和立即数之间选择，随后由 `alu` 执行指定运算。普通运算生成待写回结果，load/store 生成有效地址，分支和跳转生成目标地址。
+- **分支跳转判定**：`branch` 使用旁路后的两个源寄存器值进行比较，比较结果与 `control->do_branch` 相与，再与 `control->do_jump` 相或，形成 `controlflow`。若分支成立或执行无条件跳转，冒险单元选择 ALU 目标地址并清空 F/E，丢弃 F 级的顺序路径指令。
+
+store 需要同时处理地址和待存数据：ALU 使用 `rs1 + imm` 计算地址，旁路后的 `rs2` 则直接送入 `ew_reg->r2_in`，不经过 ALU。因此，store 的第二个 ALU 操作数虽然选择立即数，仍然需要读取并可能旁路 `rs2`。
+
+周期结束时，E 级将 PC、ALU 结果、store 数据、目的寄存器编号、有效位及访存和写回控制信号一起保存到 `ew_reg`；具体指令类型另外保存到 `ew_opcode_reg`，供 W 级系统调用检查使用。E 级遇到 load 时，对下一周期的 E 级插入气泡，但当前 load 仍正常进入 W 级；发生分支跳转时，当前分支或跳转指令同样正常进入 W 级。
+
 ### 2.3 W 级写回
+
+W 级使用 `ew_reg` 保存的数据和控制信号，完成数据存储器访问及寄存器写回。
+
+**数据存储器访问**：`data_mem` 复用 `RVMemory<32, 32>`，异步读、同步写。`ew_reg->alures_out` 提供有效地址，`ew_reg->mem_op_out` 指定访问类型，`ew_reg->r2_out` 提供 store 数据，`ew_reg->mem_do_write_out` 控制内存写入。
+
+- 对 load，存储器在本周期内读出数据，并按操作类型进行扩展：`LB`、`LH` 符号扩展为 32 位，`LBU`、`LHU` 零扩展为 32 位，`LW` 提供完整的 32 位结果。
+- 对 store，根据 `SB`、`SH`、`SW` 分别在时钟沿写入数据的低 1、2、4 字节，不写通用寄存器。
+
+**寄存器写回选择**：`reg_wr_src` 根据 `ew_reg->reg_wr_src_ctrl_out` 选择写回数据：
+
+| 写回来源 | 数据输入 | 对应指令 |
+| --- | --- | --- |
+| `RegWrSrc::ALURES` | `ew_reg->alures_out` | 算术、逻辑、移位、比较、`LUI`、`AUIPC` 等 |
+| `RegWrSrc::MEMREAD` | `data_mem->data_out` | load 指令 |
+| `RegWrSrc::PC4` | `wb_pc_4->out` | `JAL`、`JALR` |
+
+选择后的数据接到 `registerFile->data_in`，目的寄存器编号和写使能分别来自 `ew_reg->wr_reg_idx_out`、`ew_reg->reg_do_write_out`。在本周期结束的时钟沿，写使能有效且目的寄存器不是 `x0` 时，寄存器文件保存该值；与此同时，E/W 寄存器接收下一条指令的执行结果。对每条 load 插入的气泡，保证后续指令进入 E 级时，加载结果已写入寄存器文件。
+
+**系统调用与流水线结束。** W 级通过 `ew_opcode_reg` 保存的指令类型触发 `EcallChecker`，此时前序指令已经完成写回。若宿主系统调用请求退出，则清空 F/E、E/W 及对应的指令类型寄存器，丢弃年轻指令。有效且位于可执行地址的指令离开 W 级时计入退休指令数；系统调用的具体处理见第 5.1 节。
 
 ### 2.4 数据旁路转发
 
@@ -229,9 +259,9 @@ RV3S 复用 `src/processors/RISC-V/rv_alu.h` 中的 `ALU<XLEN>` 并实例化为 
 
 ALU 前设置两个 `MUX`：`alu_op1_src` 和 `alu_op2_src`，选择信号来自 `control` 的译码结果。第一个选择器在 `bypass1->out` 与 `pc->out` 之间选择，第二个选择器在 `bypass2->out` 与 `immediate->imm` 之间选择。
 
-## 第五章 系统组件
+## 第四章 验证自测程序
 
-### 5.1 系统调用指令
+### 4.1 系统调用指令
 
 Ripes 中各模拟器均使用共享的 `EcallChecker` 类，RV3S 同样也使用此类实现系统调用相关功能。
 
@@ -274,8 +304,53 @@ RV3S 在 W 级触发宿主系统调用。此时前序指令已完成写回，因
 | 时间与计数 | 30 | TimeMs | 获取毫秒时间写入 `a0` 和 `a1`。 |
 | 时间与计数 | 31 | Cycles | 获取模拟器周期计数写入 `a0` 和 `a1`。 |
 
-## 第六章 验证自测程序
+### 4.2 工作原理
 
-### 6.1 工作原理
+自测程序位于 `test/tst_rv3s.cpp`，使用 QtTest 框架，通过 `test/CMakeLists.txt` 中的 `create_qtest(tst_rv3s)` 构建为独立测试程序。测试范围为 RV32I。
 
-### 6.2 测试内容
+两类源程序都先经共享汇编器 `assembleRaw()` 转换为包含机器码和数据段的 `Program`，再通过 `ProcessorHandler::get()->loadProgram()` 加载到模拟器，而不是直接加载预编译的机器码文件。其中，字符串用例用于差分或专项检查，文件用例另行执行并检查成功退出标记。
+
+使用 Ripes 自带的单周期模型 `ProcessorID::RV32_SS` 在指令退休的时刻进行差分比较，即使 RV3S 会插入气泡，但指令的退休顺序和退休后的寄存器状态仍应一致。
+
+公共执行函数 `run()` 的处理过程如下：
+
+1. 通过 `ProcessorHandler::selectProcessor()` 选择模型，使用共享汇编器 `assembleRaw()` 汇编测试源程序。
+2. 安装宿主系统调用回调，加载程序并触发复位，使每次运行从模型初始化状态开始。
+3. 逐周期推进处理器，在时钟沿前读取 RV3S 的 W 级，当 `ew_reg->valid_out` 有效且其 PC 位于可执行地址时，记录两个模拟器的待比较信息。
+4. 运行至 `finished()`，若达到 100000 个周期仍未结束则超时报错。
+
+`Result` 保存待比较信息，`compareWithReference()` 比较具体内容，不匹配则报错。测试指令的源程序有两种来源：
+
+- **测试代码内生成或直接编写的汇编字符串**：`tst_instructions_data()` 将指令名、操作数和立即数组合成 `QString` 汇编源程序，通过 `QTest::newRow()` 保存为测试数据行；`tst_instructions()` 使用 `QFETCH(QString, source)` 取出，再传给 `run()`。跳转、系统调用等专项用例则直接在对应测试函数中编写汇编字符串或原始指令编码。
+- **仓库自带的汇编文件**：`tst_riscv_tests_rv32i()` 从 `test/riscv-tests/` 读取显式列出的 23 个 `.s` 文件，例如 `add.s`、`jalr.s`。目录通过 `test/CMakeLists.txt` 定义的 `RISCV32_TEST_DIR` 宏传入测试程序，文件内容由 `QFile::readAll()` 读取。
+
+### 4.3 测试内容
+
+**基础指令差分测试**：`tst_instructions_data()` 为当前覆盖的 38 条指令分别建立具名数据行，由 `tst_instructions()` 运行并与单周期模型比较。伪指令只用来准备操作数和地址，被测指令均显式写出，失败时可从 QtTest 输出定位到对应指令名。
+
+| 类别 | 显式覆盖指令 | 主要检查内容 |
+| --- | --- | --- |
+| 寄存器运算 | `ADD SUB SLL SLT SLTU XOR SRL SRA OR AND` | 算术回绕、逻辑运算、符号与无符号比较、移位及相邻依赖 |
+| 立即数运算 | `ADDI SLTI SLTIU XORI ORI ANDI SLLI SRLI SRAI` | 立即数边界、符号扩展、移位量及连续写同一目的寄存器 |
+| 高位立即数与 PC 相对运算 | `LUI AUIPC` | 高位立即数生成、使用当前指令 PC 运算、结果供下一条指令使用 |
+| 条件分支 | `BEQ BNE BLT BGE BLTU BGEU` | 成立与不成立、符号与无符号边界、错误路径冲刷 |
+| 跳转 | `JAL JALR` | 目标地址、返回地址、`rd=x0` 和跳转后的顺序执行 |
+| 加载 | `LB LBU LH LHU LW` | 符号或零扩展、不同访问宽度、负偏移、load 后立即使用结果 |
+| 存储 | `SB SH SW` | 写入宽度、低位数据截取、相邻字节保持、负偏移和 store 数据旁路 |
+| 系统调用 | `ECALL` | 无宿主 I/O 副作用条件下的调用次数与退休状态 |
+
+运算输入包含 `0`、`1`、`-1`、最大有符号正数 `0x7fffffff`、最小有符号负数 `0x80000000`、交错位 `0x55555555` / `0xaaaaaaaa` 及全 1 等固定值。普通立即数覆盖 `-2048` 至 `2047` 的边界，立即数移位量覆盖 `0、1、15、31`，寄存器移位还包含大于 31 的操作数，用于检查实际移位量的截取。用例同时包含源/目的寄存器重叠和向 `x0` 写入的情形。
+
+**流水线与系统调用专项测试**：除逐条指令数据行外，还设置组合用例和以下独立测试函数
+
+| 测试入口 | 检查内容 |
+| --- | --- |
+| `tst_instructions()` 中的 `backward-loop`、`load-store-hazards` 数据行 | 向后分支循环，以及 load→运算、load→store、load→分支、load→地址计算等依赖；组合验证等待、旁路和重定向 |
+| `tst_jal_jalr_link()` | `JAL/JALR` 返回地址及目标正确；被冲刷指令不写回，`x0` 保持为零，跳转后继续正确取指 |
+| `tst_link_under_stall()` | load 气泡之后的 `JAL`、使用 load 结果作为目标的 `JALR`，以及 W 级处理 ECALL 后的跳转；检查返回地址及后续使用 |
+| `tst_system_decode()` | 用 ECALL、EBREAK、MRET、CSRRW 原始编码检查共享 SYSTEM 译码约定，与参考模型比较回调次数和退休状态 |
+| `tst_ecall_writeback()` | 回调确实发生于有效 W 级 ECALL，前序参数已提交，`stallEcallHandling=0`；紧随其后的 ALU、store、load、分支能够使用宿主更新的寄存器或内存；退出时丢弃年轻的寄存器写入、store、跳转和 ECALL |
+| `tst_ecall_propagation()` | 同一 W 级 ECALL 的重复组合传播不重复调用服务；反向执行本身不调用服务，恢复前进时可重放；流水线排空时，非可执行数据中的 SYSTEM 编码不会误触发服务 |
+| `tst_riscv_tests_rv32i()` | 运行显式列出的 23 个仓库附带汇编程序，通过成功退出标记检查结果 |
+
+系统调用专项中的自定义服务编号只用于驱动测试回调，并不表示第 4.1 节实际宿主服务的实现。例如，回调可直接修改 `a0`，随后检查紧邻的 `addi` 是否使用了新的返回值。
