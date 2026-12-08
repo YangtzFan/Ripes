@@ -6,8 +6,8 @@
         "Rect": {
             "x": 0,
             "y": 0,
-            "w": 170,
-            "h": 69
+            "w": 142,
+            "h": 76
         },
         "rot": 0,
         "Component border": [],
@@ -17,12 +17,12 @@
                 "x": 0,
                 "y": 0,
                 "w": 4,
-                "h": 44
+                "h": 42
             },
             "rot": 0,
             "Pos": {
-                "x": 20,
-                "y": 10
+                "x": 168,
+                "y": 140
             },
             "Visible": true,
             "User hidden": false,
@@ -34,12 +34,12 @@
                 "x": 0,
                 "y": 0,
                 "w": 4,
-                "h": 8
+                "h": 10
             },
             "rot": 0,
             "Pos": {
-                "x": 100,
-                "y": 40
+                "x": 56,
+                "y": 322
             },
             "Visible": true,
             "User hidden": false,
@@ -49,15 +49,15 @@
                     "value": [
                         {
                             "key": "in_0",
-                            "value": 1
+                            "value": 2
                         },
                         {
                             "key": "in_1",
-                            "value": 3
+                            "value": 5
                         },
                         {
-                            "key": "select",
-                            "value": 2
+                            "key": "in_2",
+                            "value": 8
                         }
                     ]
                 },
@@ -66,6 +66,15 @@
                     "value": [
                         {
                             "key": "out",
+                            "value": 5
+                        }
+                    ]
+                },
+                {
+                    "key": 2,
+                    "value": [
+                        {
+                            "key": "select",
                             "value": 2
                         }
                     ]
@@ -81,8 +90,8 @@
                         "str": "select"
                     },
                     "Pos": {
-                        "x": 0.0,
-                        "y": 28.0
+                        "x": 0,
+                        "y": 28
                     },
                     "Alignment": 132
                 },
@@ -95,8 +104,8 @@
                         "str": ""
                     },
                     "Pos": {
-                        "x": 45.0,
-                        "y": 190.0
+                        "x": 45,
+                        "y": 190
                     },
                     "Alignment": 132
                 },
@@ -114,8 +123,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 160,
-                "y": 200
+                "x": 294,
+                "y": 588
             },
             "Visible": true,
             "User hidden": false,
@@ -131,8 +140,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 1180,
-                "y": 270
+                "x": 1568,
+                "y": 630
             },
             "Visible": true,
             "User hidden": false,
@@ -148,8 +157,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 220,
-                "y": 80
+                "x": 294,
+                "y": 294
             },
             "Visible": true,
             "User hidden": false,
@@ -161,12 +170,12 @@
                 "x": 0,
                 "y": 0,
                 "w": 4,
-                "h": 34
+                "h": 32
             },
             "rot": 0,
             "Pos": {
-                "x": 340,
-                "y": 150
+                "x": 476,
+                "y": 280
             },
             "Visible": true,
             "User hidden": false,
@@ -178,12 +187,12 @@
                 "x": 0,
                 "y": 0,
                 "w": 8,
-                "h": 7
+                "h": 8
             },
             "rot": 0,
             "Pos": {
-                "x": 420,
-                "y": 20
+                "x": 588,
+                "y": 252
             },
             "Visible": true,
             "User hidden": false,
@@ -194,13 +203,13 @@
             "Rect": {
                 "x": 0,
                 "y": 0,
-                "w": 8,
+                "w": 10,
                 "h": 12
             },
             "rot": 0,
             "Pos": {
-                "x": 540,
-                "y": 20
+                "x": 784,
+                "y": 112
             },
             "Visible": true,
             "User hidden": false,
@@ -568,8 +577,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 540,
-                "y": 180
+                "x": 588,
+                "y": 728
             },
             "Visible": true,
             "User hidden": false,
@@ -580,13 +589,13 @@
             "Rect": {
                 "x": 0,
                 "y": 0,
-                "w": 8,
-                "h": 14
+                "w": 10,
+                "h": 18
             },
             "rot": 0,
             "Pos": {
-                "x": 540,
-                "y": 300
+                "x": 588,
+                "y": 420
             },
             "Visible": true,
             "User hidden": false,
@@ -598,16 +607,59 @@
                 "x": 0,
                 "y": 0,
                 "w": 6,
-                "h": 8
+                "h": 10
             },
             "rot": 0,
             "Pos": {
-                "x": 20,
-                "y": 784
+                "x": 826,
+                "y": 420
             },
             "Visible": true,
-            "User hidden": false,
-            "Component border": [],
+            "User hidden": true,
+            "Component border": [
+                {
+                    "key": 0,
+                    "value": [
+                        {
+                            "key": "rs_idx",
+                            "value": 1
+                        },
+                        {
+                            "key": "w_idx",
+                            "value": 2
+                        },
+                        {
+                            "key": "w_valid",
+                            "value": 3
+                        },
+                        {
+                            "key": "w_wen",
+                            "value": 4
+                        },
+                        {
+                            "key": "rf_val",
+                            "value": 5
+                        },
+                        {
+                            "key": "w_src",
+                            "value": 7
+                        },
+                        {
+                            "key": "w_alu",
+                            "value": 8
+                        }
+                    ]
+                },
+                {
+                    "key": 1,
+                    "value": [
+                        {
+                            "key": "out",
+                            "value": 5
+                        }
+                    ]
+                }
+            ],
             "rs_idx": {
                 "Label": {
                     "Visible": false,
@@ -669,7 +721,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "w_idx": {
@@ -829,7 +881,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "out": {
@@ -861,7 +913,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             }
         },
@@ -871,16 +923,59 @@
                 "x": 0,
                 "y": 0,
                 "w": 6,
-                "h": 8
+                "h": 10
             },
             "rot": 0,
             "Pos": {
-                "x": 110,
-                "y": 784
+                "x": 826,
+                "y": 602
             },
             "Visible": true,
-            "User hidden": false,
-            "Component border": [],
+            "User hidden": true,
+            "Component border": [
+                {
+                    "key": 0,
+                    "value": [
+                        {
+                            "key": "rs_idx",
+                            "value": 1
+                        },
+                        {
+                            "key": "w_idx",
+                            "value": 2
+                        },
+                        {
+                            "key": "w_valid",
+                            "value": 3
+                        },
+                        {
+                            "key": "w_wen",
+                            "value": 4
+                        },
+                        {
+                            "key": "rf_val",
+                            "value": 5
+                        },
+                        {
+                            "key": "w_src",
+                            "value": 7
+                        },
+                        {
+                            "key": "w_alu",
+                            "value": 8
+                        }
+                    ]
+                },
+                {
+                    "key": 1,
+                    "value": [
+                        {
+                            "key": "out",
+                            "value": 5
+                        }
+                    ]
+                }
+            ],
             "rs_idx": {
                 "Label": {
                     "Visible": false,
@@ -942,7 +1037,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "w_idx": {
@@ -1102,7 +1197,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "out": {
@@ -1134,7 +1229,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             }
         },
@@ -1148,8 +1243,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 680,
-                "y": 60
+                "x": 1008,
+                "y": 392
             },
             "Visible": true,
             "User hidden": false,
@@ -1191,8 +1286,8 @@
                         "str": "select"
                     },
                     "Pos": {
-                        "x": 0.0,
-                        "y": 28.0
+                        "x": 0,
+                        "y": 28
                     },
                     "Alignment": 132
                 },
@@ -1205,8 +1300,8 @@
                         "str": "PC"
                     },
                     "Pos": {
-                        "x": 745.0,
-                        "y": 120.0
+                        "x": 745,
+                        "y": 120
                     },
                     "Alignment": 132
                 },
@@ -1224,8 +1319,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 680,
-                "y": 260
+                "x": 1008,
+                "y": 560
             },
             "Visible": true,
             "User hidden": false,
@@ -1267,8 +1362,8 @@
                         "str": "select"
                     },
                     "Pos": {
-                        "x": 0.0,
-                        "y": 28.0
+                        "x": 0,
+                        "y": 28
                     },
                     "Alignment": 132
                 },
@@ -1281,8 +1376,8 @@
                         "str": "IMM"
                     },
                     "Pos": {
-                        "x": 745.0,
-                        "y": 204.0
+                        "x": 745,
+                        "y": 204
                     },
                     "Alignment": 132
                 },
@@ -1300,8 +1395,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 760,
-                "y": 120
+                "x": 1148,
+                "y": 420
             },
             "Visible": true,
             "User hidden": false,
@@ -1317,12 +1412,44 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 20,
-                "y": 666
+                "x": 1008,
+                "y": 770
             },
             "Visible": true,
             "User hidden": false,
-            "Component border": [],
+            "Component border": [
+                {
+                    "key": 0,
+                    "value": [
+                        {
+                            "key": "op1",
+                            "value": 2
+                        },
+                        {
+                            "key": "op2",
+                            "value": 5
+                        }
+                    ]
+                },
+                {
+                    "key": 1,
+                    "value": [
+                        {
+                            "key": "res",
+                            "value": 3
+                        }
+                    ]
+                },
+                {
+                    "key": 2,
+                    "value": [
+                        {
+                            "key": "comp_op",
+                            "value": 3
+                        }
+                    ]
+                }
+            ],
             "comp_op": {
                 "Label": {
                     "Visible": false,
@@ -1384,7 +1511,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "op2": {
@@ -1416,7 +1543,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "res": {
@@ -1448,7 +1575,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             }
         },
@@ -1462,8 +1589,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 200,
-                "y": 784
+                "x": 1176,
+                "y": 798
             },
             "Visible": true,
             "User hidden": false,
@@ -1497,7 +1624,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "in_1": {
@@ -1529,7 +1656,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "out": {
@@ -1561,7 +1688,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             }
         },
@@ -1575,8 +1702,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 260,
-                "y": 784
+                "x": 1274,
+                "y": 798
             },
             "Visible": true,
             "User hidden": false,
@@ -1610,7 +1737,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "in_1": {
@@ -1642,7 +1769,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "out": {
@@ -1674,7 +1801,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             }
         },
@@ -1688,25 +1815,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 1080,
-                "y": 10
-            },
-            "Visible": true,
-            "User hidden": false,
-            "Component border": []
-        },
-        "ew_opcode_reg": {
-            "Top name": "ew_opcode_reg",
-            "Rect": {
-                "x": 0,
-                "y": 0,
-                "w": 4,
-                "h": 6
-            },
-            "rot": 0,
-            "Pos": {
-                "x": 1080,
-                "y": 490
+                "x": 1400,
+                "y": 140
             },
             "Visible": true,
             "User hidden": false,
@@ -1722,8 +1832,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 1160,
-                "y": 80
+                "x": 1568,
+                "y": 294
             },
             "Visible": true,
             "User hidden": false,
@@ -1739,8 +1849,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 1280,
-                "y": 100
+                "x": 1792,
+                "y": 434
             },
             "Visible": true,
             "User hidden": false,
@@ -1786,8 +1896,8 @@
                         "str": "select"
                     },
                     "Pos": {
-                        "x": 0.0,
-                        "y": 42.0
+                        "x": 0,
+                        "y": 42
                     },
                     "Alignment": 132
                 },
@@ -1800,8 +1910,8 @@
                         "str": ""
                     },
                     "Pos": {
-                        "x": 1137.0,
-                        "y": 162.0
+                        "x": 1137,
+                        "y": 162
                     },
                     "Alignment": 132
                 },
@@ -1819,8 +1929,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 270,
-                "y": 666
+                "x": 1568,
+                "y": 840
             },
             "Visible": true,
             "User hidden": false,
@@ -1854,7 +1964,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "stallEcallHandling": {
@@ -1950,7 +2060,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             }
         },
@@ -1964,11 +2074,11 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 330,
-                "y": 784
+                "x": 252,
+                "y": 840
             },
             "Visible": true,
-            "User hidden": false,
+            "User hidden": true,
             "Component border": [],
             "ex_mem_read": {
                 "Label": {
@@ -1999,7 +2109,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "controlflow": {
@@ -2031,103 +2141,7 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
-                "PortWidthVisible": false
-            },
-            "syscall_exit": {
-                "Label": {
-                    "Visible": false,
-                    "Bold": false,
-                    "Italic": false,
-                    "PtSize": 8,
-                    "Text": {
-                        "str": ""
-                    },
-                    "Pos": {
-                        "x": 0,
-                        "y": 0
-                    },
-                    "Alignment": 132
-                },
-                "ValueLabel": {
-                    "Visible": false,
-                    "Bold": false,
-                    "Italic": false,
-                    "PtSize": 10,
-                    "Text": {
-                        "str": ""
-                    },
-                    "Pos": {
-                        "x": 0,
-                        "y": 0
-                    },
-                    "Alignment": 132
-                },
-                "UserHidden": true,
-                "PortWidthVisible": false
-            },
-            "loadHold": {
-                "Label": {
-                    "Visible": false,
-                    "Bold": false,
-                    "Italic": false,
-                    "PtSize": 8,
-                    "Text": {
-                        "str": ""
-                    },
-                    "Pos": {
-                        "x": 0,
-                        "y": 0
-                    },
-                    "Alignment": 132
-                },
-                "ValueLabel": {
-                    "Visible": false,
-                    "Bold": false,
-                    "Italic": false,
-                    "PtSize": 10,
-                    "Text": {
-                        "str": ""
-                    },
-                    "Pos": {
-                        "x": 0,
-                        "y": 0
-                    },
-                    "Alignment": 132
-                },
-                "UserHidden": true,
-                "PortWidthVisible": false
-            },
-            "pcEnable": {
-                "Label": {
-                    "Visible": false,
-                    "Bold": false,
-                    "Italic": false,
-                    "PtSize": 8,
-                    "Text": {
-                        "str": ""
-                    },
-                    "Pos": {
-                        "x": 0,
-                        "y": 0
-                    },
-                    "Alignment": 132
-                },
-                "ValueLabel": {
-                    "Visible": false,
-                    "Bold": false,
-                    "Italic": false,
-                    "PtSize": 10,
-                    "Text": {
-                        "str": ""
-                    },
-                    "Pos": {
-                        "x": 0,
-                        "y": 0
-                    },
-                    "Alignment": 132
-                },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             },
             "feClear": {
@@ -2159,9 +2173,26 @@
                     },
                     "Alignment": 132
                 },
-                "UserHidden": true,
+                "UserHidden": false,
                 "PortWidthVisible": false
             }
+        },
+        "efsc_or": {
+            "Top name": "efsc_or",
+            "Rect": {
+                "x": 0,
+                "y": 0,
+                "w": 4,
+                "h": 4
+            },
+            "rot": 0,
+            "Pos": {
+                "x": 420,
+                "y": 868
+            },
+            "Visible": true,
+            "User hidden": false,
+            "Component border": []
         },
         "pc": {
             "Top name": "pc",
@@ -2169,12 +2200,12 @@
                 "x": 0,
                 "y": 0,
                 "w": 4,
-                "h": 10
+                "h": 6
             },
             "rot": 0,
             "Pos": {
-                "x": 340,
-                "y": 10
+                "x": 476,
+                "y": 140
             },
             "Visible": true,
             "User hidden": false,
