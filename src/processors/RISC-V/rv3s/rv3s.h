@@ -22,6 +22,7 @@
 #include "processors/RISC-V/rv_registerfile.h"
 
 #include "rv3s_bypass.h"
+#include "rv3s_ew.h"
 #include "rv3s_hazard.h"
 
 namespace vsrtl {
@@ -152,13 +153,11 @@ public:
 
     // ============================================================
     // E/W Pipeline Register (ew_reg)
-    // Latches: ALU result, store data, memory/register write controls
+    // Latches: ALU result, store data, memory/register write controls, opcode
     // ============================================================
     1 >> ew_reg->enable;
     // An exiting W-stage ECALL must discard the younger E-stage instruction.
     ecallChecker->syscallExit >> ew_reg->clear;
-    1 >> ew_opcode_reg->enable;
-    ecallChecker->syscallExit >> ew_opcode_reg->clear;
 
     // Data forwarded from E stage
     pc->out >> ew_reg->pc_in;
@@ -174,7 +173,7 @@ public:
     control->mem_do_write_ctrl >> ew_reg->mem_do_write_in;
     control->mem_do_read_ctrl >> ew_reg->mem_do_read_in;
     control->mem_ctrl >> ew_reg->mem_op_in;
-    decode->opcode >> ew_opcode_reg->in;
+    decode->opcode >> ew_reg->opcode_in;
     fe_reg->valid_out >> ew_reg->valid_in;
 
     // ============================================================
@@ -215,7 +214,7 @@ public:
     // System Call Checker: W-stage opcode, after all older writes.
     // Cleared pipeline slots carry RVInstr::NOP, not ECALL.
     // ============================================================
-    ew_opcode_reg->out >> ecallChecker->opcode;
+    ew_reg->opcode_out >> ecallChecker->opcode;
     ecallChecker->setSyscallCallback(&m_syscallCallback);
     0 >> ecallChecker->stallEcallHandling;
   }
@@ -236,9 +235,7 @@ public:
   SUBCOMPONENT(next_pc_reg, RegisterClEn<XLEN>);
   SUBCOMPONENT(pc, RegisterClEn<XLEN>);
   SUBCOMPONENT(fe_reg, TYPE(IFID<XLEN>));
-  SUBCOMPONENT(ew_reg, TYPE(EXMEM<XLEN>));
-  // EXMEM carries write-back controls; the syscall opcode travels beside it.
-  SUBCOMPONENT(ew_opcode_reg, RegisterClEn<enumBitWidth<RVInstr>()>);
+  SUBCOMPONENT(ew_reg, TYPE(RV3S_EW<XLEN>));
 
   // Multiplexers
   SUBCOMPONENT(reg_wr_src, TYPE(EnumMultiplexer<RegWrSrc, XLEN>));
@@ -448,7 +445,7 @@ private:
   bool handleSyscall() {
     if (m_reversing || m_lastSyscallCycle == m_cycleCount ||
         !ew_reg->valid_out.uValue() ||
-        ew_opcode_reg->out.template eValue<RVInstr>() != RVInstr::ECALL ||
+        ew_reg->opcode_out.template eValue<RVInstr>() != RVInstr::ECALL ||
         !isExecutableAddress(ew_reg->pc_out.uValue()))
       return false;
     // Mark before invoking the host: it may repropagate by writing registers.

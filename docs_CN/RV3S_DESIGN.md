@@ -21,6 +21,7 @@
 模型主体位于 `src/processors/RISC-V/rv3s/`：
 
 - **`rv3s.h`：顶层处理器与数据通路连接。** 定义 `RV3S` 处理器类，实例化取指、译码、运算、访存和写回所需的组件，并连接各级数据与控制信号；同时实现 Ripes 所需的流水级状态、寄存器与内存访问、退休计数、复位及反向执行等接口。
+- **`rv3s_ew.h`：E/W 流水寄存器。** 定义 `RV3S_EW<XLEN>`，继承共享的 `EXMEM<XLEN>`，补充保存指令类型的 opcode 字段。
 - **`rv3s_hazard.h`：冒险与流水线推进控制。** 定义 `RV3SHazardUnit`，根据 load 和分支跳转产生 PC 来源选择及 F/E 清零信号；ECALL 在 W 级处理，不再由冒险单元等待前序写回。
 - **`rv3s_bypass.h`：数据旁路组件。** 定义 W 级 ALU 结果到 E 级的旁路组件 `RV3SBypass`；PC 来源枚举 `RV3SPcSrc` 定义在 `rv3s.h` 中。
 - **`rv3s_layout.json`：数据通路可视化布局。** 配置组件在界面中的位置、方向及显示属性，按组件名与顶层模型对应。
@@ -63,7 +64,7 @@ E 级以 `fe_reg->instr_out` 为当前指令，以并列 PC 寄存器的 `pc->ou
 
 store 需要同时处理地址和待存数据：ALU 使用 `rs1 + imm` 计算地址，旁路后的 `rs2` 则直接送入 `ew_reg->r2_in`，不经过 ALU。因此，store 的第二个 ALU 操作数虽然选择立即数，仍然需要读取并可能旁路 `rs2`。
 
-周期结束时，E 级将 PC、ALU 结果、store 数据、目的寄存器编号、有效位及访存和写回控制信号一起保存到 `ew_reg`；具体指令类型另外保存到 `ew_opcode_reg`，供 W 级系统调用检查使用。E 级遇到 load 时，对下一周期的 E 级插入气泡，但当前 load 仍正常进入 W 级；发生分支跳转时，当前分支或跳转指令同样正常进入 W 级。
+周期结束时，E 级将 PC、ALU 结果、store 数据、目的寄存器编号、有效位、访存和写回控制信号及具体指令类型一起保存到 `ew_reg`。E 级遇到 load 时，对下一周期的 E 级插入气泡，但当前 load 仍正常进入 W 级；发生分支跳转时，当前分支或跳转指令同样正常进入 W 级。
 
 ### 2.3 W 级写回
 
@@ -84,7 +85,7 @@ W 级使用 `ew_reg` 保存的数据和控制信号，完成数据存储器访�
 
 选择后的数据接到 `registerFile->data_in`，目的寄存器编号和写使能分别来自 `ew_reg->wr_reg_idx_out`、`ew_reg->reg_do_write_out`。在本周期结束的时钟沿，写使能有效且目的寄存器不是 `x0` 时，寄存器文件保存该值；与此同时，E/W 寄存器接收下一条指令的执行结果。对每条 load 插入的气泡，保证后续指令进入 E 级时，加载结果已写入寄存器文件。
 
-**系统调用与流水线结束。** W 级通过 `ew_opcode_reg` 保存的指令类型触发 `EcallChecker`，此时前序指令已经完成写回。若宿主系统调用请求退出，则清空 F/E、E/W 及对应的指令类型寄存器，丢弃年轻指令。有效且位于可执行地址的指令离开 W 级时计入退休指令数；系统调用的具体处理见第 5.1 节。
+**系统调用与流水线结束**：W 级通过 `ew_reg->opcode_out` 提供的指令类型触发 `EcallChecker`，此时前序指令已经完成写回。若宿主系统调用请求退出，则同步清空 F/E 和 E/W；opcode 随 E/W 的其他字段一起清空，丢弃年轻指令。有效且位于可执行地址的指令离开 W 级时计入退休指令数。
 
 ### 2.4 数据旁路转发
 
@@ -151,14 +152,13 @@ RV3S 复用 Ripes 已有的寄存器组件，在时钟沿同步保存各级数�
 | `next_pc_reg` | VSRTL 的 `RegisterClEn<XLEN>` | 当前 F 级取指地址 |
 | `pc` | VSRTL 的 `RegisterClEn<XLEN>` | 当前 E 级指令的 PC |
 | `fe_reg` | `rv5s_no_fw_hz` 中的 `IFID<XLEN>` | F 级传入的指令和有效位 |
-| `ew_reg` | `rv5s_no_fw_hz` 中的 `EXMEM<XLEN>` | E 级传入的 PC、ALU 结果、store 数据、访存与寄存器写回控制及有效位 |
-| `ew_opcode_reg` | VSRTL 的 `RegisterClEn<enumBitWidth<RVInstr>()>` | W 级系统调用检查所需的 opcode |
+| `ew_reg` | `rv3s_ew.h` 中的 `RV3S_EW<XLEN>`，继承 `rv5s_no_fw_hz` 的 `EXMEM<XLEN>` | E 级传入的 PC、ALU 结果、store 数据、访存与寄存器写回控制、有效位和 opcode |
 
 `pc` 与 `fe_reg` 并列构成 F/E 边界，使 E 级 PC 可以在数据通路图中独立显示。`IFID` 中未使用的 PC、PC+4 输入接零。`EXMEM` 中未使用的 PC+4 输入也接零，跳转写回地址由 W 级根据保存的 PC 加 4 得到。
 
-`EXMEM` 没有 opcode 字段，因此使用并列的标准寄存器 `ew_opcode_reg` 补充保存，与 `ew_reg` 同步使能和清零，保证系统调用译码结果与 W 级指令对应。
+共享的 `EXMEM` 没有 opcode 字段，因此在独立头文件 `rv3s_ew.h` 中通过继承定义 `RV3S_EW` 并补充这一字段。
 
-上述寄存器的使能端均固定为 1，每个时钟沿更新。F/E 边界的 `pc` 和 `fe_reg` 在 load 冒险、分支跳转或退出系统调用时同步清零，形成气泡；E/W 边界的 `ew_reg` 和 `ew_opcode_reg` 仅在退出系统调用时清零，丢弃年轻指令。寄存器的状态保存、复位和反向执行由已有模型提供。
+上述寄存器的使能端均固定为 1，每个时钟沿更新。F/E 边界的 `pc` 和 `fe_reg` 在 load 冒险、分支跳转或退出系统调用时同步清零，形成气泡；E/W 边界的 `ew_reg` 仅在退出系统调用时清零，其 opcode 与其他字段共同使用 `ecallChecker->syscallExit` 清空信号，丢弃年轻指令。寄存器的状态保存、复位和反向执行仍由底层 VSRTL 寄存器提供。
 
 ### 3.2 指令与控制信号译码
 
@@ -169,7 +169,7 @@ RV3S 在 E 级通过 `decode` 和 `control` 两个组合逻辑模块完成译码
 | 端口 | 方向与位宽 | RV3S 中的连接 | 功能 |
 | ---- | ---------- | ------------- | ---- |
 | `instr` | 输入 32 位 | 接 `fe_reg->instr_out` | 输入 32 位指令 |
-| `opcode` | 输出 `RVInstr` 枚举 | 接 `control->opcode`、`immediate->opcode` 和 `ew_opcode_reg->in` | 指令译码结果 |
+| `opcode` | 输出 `RVInstr` 枚举 | 接 `control->opcode`、`immediate->opcode` 和 `ew_reg->opcode_in` | 指令译码结果 |
 | `r1_reg_idx` | 输出 5 位 | 接 `registerFile->r1_addr` 和 `bypass1->rs_idx` | `rs1` 字段 |
 | `r2_reg_idx` | 输出 5 位 | 接 `registerFile->r2_addr` 和 `bypass2->rs_idx` | `rs2` 字段 |
 | `wr_reg_idx` | 输出 5 位 | 接 `ew_reg->wr_reg_idx_in` | `rd` 字段 |
@@ -195,7 +195,7 @@ RV3S 在 E 级通过 `decode` 和 `control` 两个组合逻辑模块完成译码
 
 以 `lw x5, 8(x6)` 为例，`decode` 输出 `RVInstr::LW`、`rs1=6`、`rs2=0` 和 `rd=5`；`control` 选择寄存器值与立即数作为 ALU 输入，执行加法计算地址，同时输出 `mem_do_read_ctrl=1`、`mem_ctrl=MemOp::LW`、`reg_do_write_ctrl=1` 和 `reg_wr_src_ctrl=RegWrSrc::MEMREAD`。地址、目的寄存器编号及相应控制信号在时钟沿进入 E/W，随后由 W 级读取内存并写回 `x5`。
 
-共享译码器将未识别的指令映射为 `RVInstr::NOP`；对应控制默认关闭寄存器写入、内存写入、分支和跳转。SYSTEM 主操作码则统一映射为 `RVInstr::ECALL`，由 `ew_opcode_reg` 将该类型传到 W 级，再交给 `EcallChecker` 处理，具体见第 5.1 节。这是当前 Ripes 模型的处理约定，不构成完整的特权指令和非法指令异常实现。
+共享译码器将未识别的指令映射为 `RVInstr::NOP`；对应控制默认关闭寄存器写入、内存写入、分支和跳转。SYSTEM 主操作码则统一映射为 `RVInstr::ECALL`。
 
 ### 3.3 寄存器文件
 
@@ -248,7 +248,7 @@ RV3S 复用 `src/processors/RISC-V/rv_immediate.h` 中的 `Immediate<XLEN>`，�
 
 ### 3.5 算术逻辑单元
 
-RV3S 复用 `src/processors/RISC-V/rv_alu.h` 中的 `ALU<XLEN>` 并实例化为 `ALU<32>`，组件名为 `alu`，纯组合逻辑，在 E 级根据操作码和两个操作数计算结果并保存至 E/W 流水寄存器，其 `opcode` 字段来自 `control` 的译码结果。
+RV3S 复用 `src/processors/RISC-V/rv_alu.h` 中的 `ALU<XLEN>` 并实例化为 `ALU<32>`，组件名为 `alu`，纯组合逻辑，在 E 级根据操作码和两个操作数计算结果并保存至 E/W 流水寄存器，其 `ctrl` 字段来自 `control` 的译码结果。
 
 | 端口 | 方向与位宽 | RV3S 中的连接 | 功能 |
 | --- | --- | --- | --- |
@@ -273,12 +273,14 @@ RV3S 在 W 级触发宿主系统调用。此时前序指令已完成写回，因
 
 `EcallChecker` 模块端口如下：
 
-- **`opcode`（输入，`RVInstr` 枚举变量）**：接收 E/W 寄存器输出的 W 级译码结果，用于识别 ECALL。
+- **`opcode`（输入，`RVInstr` 枚举变量）**：接 `ew_reg->opcode_out`，接收 E/W 寄存器保存的 W 级译码结果，用于识别 ECALL。
 - **`stallEcallHandling`（输入，1 位）**：RV3S 中固定接为 0，允许 W 级 ECALL 处理，不再连接冒险单元。
 - **`dummy`（输出，1 位）**：用户可通过 `dummy` 函数自定义是否触发系统调用的逻辑，该函数的返回值将通过本端口传入模拟器，当前该函数恒定返回 0。
 - **`syscallExit`（输出，1 位）**：表示宿主要求退出；RV3S 清空 F/E 和 E/W，并屏蔽 F、E 级有效性，防止年轻指令继续提交。
 
-模块在确认当前为 ECALL、无需暂停且未处于回调处理过程中后，通过 `trapHandler` 将控制权交给 Ripes 环境。随后调用 `ProcessorHandler::syscallTrap()` 根据当前 ISA（即 RISC-V）读取服务编号寄存器（`a7`）选择服务，然后借助参数寄存器（`a0` 和 `a1`）完成相应服务。
+模块在确认当前为 ECALL、无需暂停且未处于回调处理过程中后，调用顶层注册的 `m_syscallCallback`，再进入 `handleSyscall()`。该函数检查 `ew_reg->valid_out`、`ew_reg->opcode_out` 和 `ew_reg->pc_out`，只允许有效且位于可执行地址的 W 级 ECALL 通过 `trapHandler` 将控制权交给 Ripes 环境；同时用 `m_lastSyscallCycle` 防止同一周期重复调用，用 `m_reversing` 屏蔽反向执行中的回调。`clockProcessor()` 在推进时钟前也会调用该函数，使反向执行恢复的 W 级 ECALL 能在恢复前进时重放。
+
+宿主服务入口 `ProcessorHandler::syscallTrap()` 根据当前 ISA（即 RISC-V）读取服务编号寄存器（`a7`）选择服务，然后借助参数寄存器（`a0` 和 `a1`）完成相应服务。
 
 当前 Ripes 的 RISC-V 系统调用管理器注册了以下 19 种服务。
 
