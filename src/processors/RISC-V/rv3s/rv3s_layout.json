@@ -26,7 +26,34 @@
             },
             "Visible": true,
             "User hidden": false,
-            "Component border": []
+            "Component border": [
+                {
+                    "key": 0,
+                    "value": [
+                        {
+                            "key": "in",
+                            "value": 21
+                        },
+                        {
+                            "key": "enable",
+                            "value": 7
+                        },
+                        {
+                            "key": "clear",
+                            "value": 35
+                        }
+                    ]
+                },
+                {
+                    "key": 1,
+                    "value": [
+                        {
+                            "key": "out",
+                            "value": 21
+                        }
+                    ]
+                }
+            ]
         },
         "pc_select": {
             "Top name": "pc_select",
@@ -38,8 +65,8 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 56,
-                "y": 322
+                "x": 98,
+                "y": 364
             },
             "Visible": true,
             "User hidden": false,
@@ -111,6 +138,32 @@
                 },
                 "UserHidden": true,
                 "PortWidthVisible": false
+            },
+            "out_out_wire": {
+                "Parent": "3-Stage RISC-V Processor",
+                "From port": {
+                    "first": 0,
+                    "second": [
+                        "out",
+                        "pc_select"
+                    ]
+                },
+                "To ports": [
+                    {
+                        "key": 1,
+                        "value": [
+                            "in",
+                            "next_pc_reg"
+                        ]
+                    }
+                ],
+                "points": [],
+                "wires": [
+                    {
+                        "first": 0,
+                        "second": 1
+                    }
+                ]
             }
         },
         "pc_4": {
@@ -123,12 +176,61 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 294,
-                "y": 588
+                "x": 0,
+                "y": 350
             },
             "Visible": true,
             "User hidden": false,
-            "Component border": []
+            "Component border": [
+                {
+                    "key": 0,
+                    "value": [
+                        {
+                            "key": "op1",
+                            "value": 1
+                        },
+                        {
+                            "key": "op2",
+                            "value": 4
+                        }
+                    ]
+                },
+                {
+                    "key": 1,
+                    "value": [
+                        {
+                            "key": "out",
+                            "value": 3
+                        }
+                    ]
+                }
+            ],
+            "out_out_wire": {
+                "Parent": "3-Stage RISC-V Processor",
+                "From port": {
+                    "first": 0,
+                    "second": [
+                        "out",
+                        "pc_4"
+                    ]
+                },
+                "To ports": [
+                    {
+                        "key": 1,
+                        "value": [
+                            "in_0",
+                            "pc_select"
+                        ]
+                    }
+                ],
+                "points": [],
+                "wires": [
+                    {
+                        "first": 0,
+                        "second": 1
+                    }
+                ]
+            }
         },
         "wb_pc_4": {
             "Top name": "wb_pc_4",
