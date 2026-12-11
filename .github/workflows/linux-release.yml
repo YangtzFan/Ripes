@@ -3,6 +3,7 @@ on:
   workflow_run:
     workflows: ["Release setup"]
     types: [completed]
+    branches: [master]
   # Release tags; see tagged_release.yml.
   push:
     tags:
@@ -20,8 +21,8 @@ jobs:
 
     - name: Job info
       run: |
-        echo "GitHub Ref: ${{ github.ref }}"
-        echo "Event: ${{ github.event }}"
+        echo "GitHub Ref: $GITHUB_REF"
+        echo "Event: $GITHUB_EVENT_NAME"
 
     - name: get container ready for build
       run: |
@@ -83,7 +84,12 @@ jobs:
 
     - name: continuous release
       uses: softprops/action-gh-release@v2
-      if: github.ref == 'refs/heads/master' && matrix.build-type == 'Release'
+      # Forks upload Actions artifacts but do not publish GitHub releases.
+      if: >-
+        github.repository == 'mortbopet/Ripes' &&
+        github.event_name == 'workflow_run' &&
+        github.event.workflow_run.conclusion == 'success' &&
+        matrix.build-type == 'Release'
       with:
         prerelease: true
         files: Ripes*.AppImage*
@@ -91,7 +97,10 @@ jobs:
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-    - if: (startsWith(github.ref, 'refs/tags/')) && (matrix.build-type == 'Release')
+    - if: >-
+        github.repository == 'mortbopet/Ripes' &&
+        startsWith(github.ref, 'refs/tags/') &&
+        matrix.build-type == 'Release'
       name: tagged release
       uses: softprops/action-gh-release@v2
       with:

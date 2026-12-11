@@ -2,19 +2,18 @@ name: Release setup
 
 on:
   push:
-    branches:
-      - '*'
+    # Downstream workflow_run jobs use the default branch's workflow files.
+    branches: [master]
 
 jobs:
   release-setup:
     if: github.repository == 'mortbopet/Ripes'
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
-
-    - uses: "marvinpinto/action-automatic-releases@latest"
-      if: github.ref == 'refs/heads/master'
+    - uses: softprops/action-gh-release@v2
       with:
-        repo_token: "${{ secrets.GITHUB_TOKEN }}"
-        automatic_release_tag: "continuous"
+        tag_name: continuous
         prerelease: true
-        title: "Continuous release"
+        name: Continuous release

@@ -41,6 +41,7 @@ enum ProcessorID {
   RV64_6S_DUAL,
   RV32_ISS,
   RV64_ISS,
+  RV32_3S,
   NUM_PROCESSORS
 };
 Q_ENUM_NS(ProcessorID); // Register with the metaobject system
@@ -63,6 +64,8 @@ struct Layout {
    * stage in the processor model.
    */
   std::map<StageIndex, QPointF> stageLabelPositions;
+  // Scale the diagram geometry without scaling its text or saved coordinates.
+  qreal geometryScale = 1.0;
   bool operator==(const Layout &rhs) const { return this->name == rhs.name; }
 };
 
