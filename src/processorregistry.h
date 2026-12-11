@@ -64,6 +64,8 @@ struct Layout {
    * stage in the processor model.
    */
   std::map<StageIndex, QPointF> stageLabelPositions;
+  // Scale the diagram geometry without scaling its text or saved coordinates.
+  qreal geometryScale = 1.0;
   bool operator==(const Layout &rhs) const { return this->name == rhs.name; }
 };
 

@@ -225,14 +225,14 @@
                     {
                         "key": 5,
                         "value": {
-                            "x": 126,
+                            "x": 98,
                             "y": 392
                         }
                     },
                     {
                         "key": 6,
                         "value": {
-                            "x": 126,
+                            "x": 98,
                             "y": 504
                         }
                     },
@@ -580,7 +580,7 @@
             },
             "rot": 0,
             "Pos": {
-                "x": 154,
+                "x": 140,
                 "y": 378
             },
             "Visible": true,
@@ -1554,8 +1554,8 @@
             "Rect": {
                 "x": 0,
                 "y": 0,
-                "w": 8,
-                "h": 8
+                "w": 7,
+                "h": 7
             },
             "rot": 0,
             "Pos": {
@@ -2022,8 +2022,8 @@
             "Rect": {
                 "x": 0,
                 "y": 0,
-                "w": 16,
-                "h": 18
+                "w": 8,
+                "h": 12
             },
             "rot": 0,
             "Pos": {
@@ -2051,31 +2051,31 @@
                         },
                         {
                             "key": "mem_do_read_ctrl",
-                            "value": 4
+                            "value": 3
                         },
                         {
                             "key": "mem_do_write_ctrl",
-                            "value": 6
+                            "value": 5
                         },
                         {
                             "key": "reg_do_write_ctrl",
-                            "value": 8
+                            "value": 6
                         },
                         {
                             "key": "reg_wr_src_ctrl",
-                            "value": 10
+                            "value": 7
                         },
                         {
                             "key": "alu_ctrl",
-                            "value": 12
+                            "value": 8
                         },
                         {
                             "key": "alu_op1_ctrl",
-                            "value": 14
+                            "value": 9
                         },
                         {
                             "key": "alu_op2_ctrl",
-                            "value": 16
+                            "value": 10
                         }
                     ]
                 },
@@ -2088,11 +2088,11 @@
                         },
                         {
                             "key": "do_branch",
-                            "value": 8
+                            "value": 6
                         },
                         {
                             "key": "do_jump",
-                            "value": 12
+                            "value": 7
                         }
                     ]
                 }
@@ -2506,11 +2506,33 @@
                             "x": 1750,
                             "y": 350
                         }
+                    },
+                    {
+                        "key": 3,
+                        "value": {
+                            "x": 1512,
+                            "y": 294
+                        }
+                    },
+                    {
+                        "key": 4,
+                        "value": {
+                            "x": 1512,
+                            "y": 350
+                        }
                     }
                 ],
                 "wires": [
                     {
                         "first": 0,
+                        "second": 3
+                    },
+                    {
+                        "first": 3,
+                        "second": 4
+                    },
+                    {
+                        "first": 4,
                         "second": 2
                     },
                     {
@@ -2558,11 +2580,33 @@
                             "x": 1582,
                             "y": 574
                         }
+                    },
+                    {
+                        "key": 5,
+                        "value": {
+                            "x": 1498,
+                            "y": 308
+                        }
+                    },
+                    {
+                        "key": 6,
+                        "value": {
+                            "x": 1498,
+                            "y": 378
+                        }
                     }
                 ],
                 "wires": [
                     {
                         "first": 0,
+                        "second": 5
+                    },
+                    {
+                        "first": 5,
+                        "second": 6
+                    },
+                    {
+                        "first": 6,
                         "second": 3
                     },
                     {
@@ -2618,11 +2662,33 @@
                             "x": 1596,
                             "y": 742
                         }
+                    },
+                    {
+                        "key": 5,
+                        "value": {
+                            "x": 1484,
+                            "y": 322
+                        }
+                    },
+                    {
+                        "key": 6,
+                        "value": {
+                            "x": 1484,
+                            "y": 406
+                        }
                     }
                 ],
                 "wires": [
                     {
                         "first": 0,
+                        "second": 5
+                    },
+                    {
+                        "first": 5,
+                        "second": 6
+                    },
+                    {
+                        "first": 6,
                         "second": 3
                     },
                     {
@@ -2710,7 +2776,7 @@
                     {
                         "key": 2,
                         "value": {
-                            "x": 1442,
+                            "x": 1414,
                             "y": 462
                         }
                     },
@@ -2759,7 +2825,7 @@
                     {
                         "key": 2,
                         "value": {
-                            "x": 1498,
+                            "x": 1428,
                             "y": 490
                         }
                     },
@@ -2851,11 +2917,33 @@
                             "x": 1932,
                             "y": 1330
                         }
+                    },
+                    {
+                        "key": 5,
+                        "value": {
+                            "x": 1568,
+                            "y": 224
+                        }
+                    },
+                    {
+                        "key": 6,
+                        "value": {
+                            "x": 1568,
+                            "y": 238
+                        }
                     }
                 ],
                 "wires": [
                     {
                         "first": 0,
+                        "second": 5
+                    },
+                    {
+                        "first": 5,
+                        "second": 6
+                    },
+                    {
+                        "first": 6,
                         "second": 3
                     },
                     {
@@ -2890,10 +2978,33 @@
                         ]
                     }
                 ],
-                "points": [],
+                "points": [
+                    {
+                        "key": 2,
+                        "value": {
+                            "x": 1554,
+                            "y": 252
+                        }
+                    },
+                    {
+                        "key": 3,
+                        "value": {
+                            "x": 1554,
+                            "y": 266
+                        }
+                    }
+                ],
                 "wires": [
                     {
                         "first": 0,
+                        "second": 2
+                    },
+                    {
+                        "first": 2,
+                        "second": 3
+                    },
+                    {
+                        "first": 3,
                         "second": 1
                     }
                 ]
@@ -2916,10 +3027,33 @@
                         ]
                     }
                 ],
-                "points": [],
+                "points": [
+                    {
+                        "key": 2,
+                        "value": {
+                            "x": 1540,
+                            "y": 266
+                        }
+                    },
+                    {
+                        "key": 3,
+                        "value": {
+                            "x": 1540,
+                            "y": 294
+                        }
+                    }
+                ],
                 "wires": [
                     {
                         "first": 0,
+                        "second": 2
+                    },
+                    {
+                        "first": 2,
+                        "second": 3
+                    },
+                    {
+                        "first": 3,
                         "second": 1
                     }
                 ]
@@ -2942,10 +3076,33 @@
                         ]
                     }
                 ],
-                "points": [],
+                "points": [
+                    {
+                        "key": 2,
+                        "value": {
+                            "x": 1526,
+                            "y": 280
+                        }
+                    },
+                    {
+                        "key": 3,
+                        "value": {
+                            "x": 1526,
+                            "y": 322
+                        }
+                    }
+                ],
                 "wires": [
                     {
                         "first": 0,
+                        "second": 2
+                    },
+                    {
+                        "first": 2,
+                        "second": 3
+                    },
+                    {
+                        "first": 3,
                         "second": 1
                     }
                 ]
@@ -2956,13 +3113,13 @@
             "Rect": {
                 "x": 0,
                 "y": 0,
-                "w": 8,
-                "h": 8
+                "w": 6,
+                "h": 6
             },
             "rot": 0,
             "Pos": {
                 "x": 1218,
-                "y": 994
+                "y": 1008
             },
             "Visible": true,
             "User hidden": false,
@@ -2972,11 +3129,11 @@
                     "value": [
                         {
                             "key": "instr",
-                            "value": 2
+                            "value": 1
                         },
                         {
                             "key": "opcode",
-                            "value": 6
+                            "value": 5
                         }
                     ]
                 },
@@ -2985,7 +3142,7 @@
                     "value": [
                         {
                             "key": "imm",
-                            "value": 4
+                            "value": 3
                         }
                     ]
                 }
@@ -3141,13 +3298,13 @@
             "Rect": {
                 "x": 0,
                 "y": 0,
-                "w": 10,
-                "h": 24
+                "w": 9,
+                "h": 12
             },
             "rot": 0,
             "Pos": {
                 "x": 938,
-                "y": 602
+                "y": 658
             },
             "Visible": true,
             "User hidden": false,
@@ -3157,11 +3314,11 @@
                     "value": [
                         {
                             "key": "r1_out",
-                            "value": 4
+                            "value": 2
                         },
                         {
                             "key": "r2_out",
-                            "value": 16
+                            "value": 10
                         }
                     ]
                 },
@@ -3438,10 +3595,33 @@
                         ]
                     }
                 ],
-                "points": [],
+                "points": [
+                    {
+                        "key": 2,
+                        "value": {
+                            "x": 1148,
+                            "y": 686
+                        }
+                    },
+                    {
+                        "key": 3,
+                        "value": {
+                            "x": 1148,
+                            "y": 658
+                        }
+                    }
+                ],
                 "wires": [
                     {
                         "first": 0,
+                        "second": 2
+                    },
+                    {
+                        "first": 2,
+                        "second": 3
+                    },
+                    {
+                        "first": 3,
                         "second": 1
                     }
                 ]
@@ -3464,10 +3644,33 @@
                         ]
                     }
                 ],
-                "points": [],
+                "points": [
+                    {
+                        "key": 2,
+                        "value": {
+                            "x": 1148,
+                            "y": 798
+                        }
+                    },
+                    {
+                        "key": 3,
+                        "value": {
+                            "x": 1148,
+                            "y": 826
+                        }
+                    }
+                ],
                 "wires": [
                     {
                         "first": 0,
+                        "second": 2
+                    },
+                    {
+                        "first": 2,
+                        "second": 3
+                    },
+                    {
+                        "first": 3,
                         "second": 1
                     }
                 ]
@@ -3478,13 +3681,13 @@
             "Rect": {
                 "x": 0,
                 "y": 0,
-                "w": 8,
-                "h": 10
+                "w": 6,
+                "h": 8
             },
             "rot": 0,
             "Pos": {
                 "x": 1246,
-                "y": 602
+                "y": 616
             },
             "Visible": true,
             "User hidden": false,
@@ -3494,7 +3697,7 @@
                     "value": [
                         {
                             "key": "rf_val",
-                            "value": 4
+                            "value": 3
                         }
                     ]
                 },
@@ -3503,7 +3706,7 @@
                     "value": [
                         {
                             "key": "out",
-                            "value": 4
+                            "value": 3
                         },
                         {
                             "key": "w_alu",
@@ -3511,19 +3714,19 @@
                         },
                         {
                             "key": "w_idx",
-                            "value": 3
+                            "value": 2
                         },
                         {
                             "key": "w_src",
-                            "value": 5
+                            "value": 4
                         },
                         {
                             "key": "w_valid",
-                            "value": 7
+                            "value": 6
                         },
                         {
                             "key": "w_wen",
-                            "value": 9
+                            "value": 7
                         }
                     ]
                 },
@@ -3859,13 +4062,13 @@
             "Rect": {
                 "x": 0,
                 "y": 0,
-                "w": 8,
-                "h": 10
+                "w": 6,
+                "h": 8
             },
             "rot": 0,
             "Pos": {
                 "x": 1246,
-                "y": 770
+                "y": 784
             },
             "Visible": true,
             "User hidden": false,
@@ -3875,11 +4078,11 @@
                     "value": [
                         {
                             "key": "rf_val",
-                            "value": 4
+                            "value": 3
                         },
                         {
                             "key": "rs_idx",
-                            "value": 2
+                            "value": 1
                         }
                     ]
                 },
@@ -3888,7 +4091,7 @@
                     "value": [
                         {
                             "key": "out",
-                            "value": 4
+                            "value": 3
                         },
                         {
                             "key": "w_alu",
@@ -3896,15 +4099,15 @@
                         },
                         {
                             "key": "w_idx",
-                            "value": 3
+                            "value": 2
                         },
                         {
                             "key": "w_src",
-                            "value": 5
+                            "value": 4
                         },
                         {
                             "key": "w_wen",
-                            "value": 9
+                            "value": 7
                         }
                     ]
                 },
@@ -4227,6 +4430,20 @@
                             "x": 1456,
                             "y": 1134
                         }
+                    },
+                    {
+                        "key": 7,
+                        "value": {
+                            "x": 1862,
+                            "y": 966
+                        }
+                    },
+                    {
+                        "key": 8,
+                        "value": {
+                            "x": 1862,
+                            "y": 812
+                        }
                     }
                 ],
                 "wires": [
@@ -4244,6 +4461,14 @@
                     },
                     {
                         "first": 5,
+                        "second": 7
+                    },
+                    {
+                        "first": 7,
+                        "second": 8
+                    },
+                    {
+                        "first": 8,
                         "second": 3
                     },
                     {
@@ -4668,13 +4893,13 @@
             "Rect": {
                 "x": 0,
                 "y": 0,
-                "w": 8,
-                "h": 18
+                "w": 7,
+                "h": 14
             },
             "rot": 0,
             "Pos": {
                 "x": 1694,
-                "y": 616
+                "y": 644
             },
             "Visible": true,
             "User hidden": false,
@@ -4684,11 +4909,11 @@
                     "value": [
                         {
                             "key": "op1",
-                            "value": 3
+                            "value": 1
                         },
                         {
                             "key": "op2",
-                            "value": 15
+                            "value": 13
                         }
                     ]
                 },
@@ -4697,7 +4922,7 @@
                     "value": [
                         {
                             "key": "res",
-                            "value": 9
+                            "value": 7
                         }
                     ]
                 },
@@ -4971,13 +5196,13 @@
             "Rect": {
                 "x": 0,
                 "y": 0,
-                "w": 8,
-                "h": 8
+                "w": 6,
+                "h": 6
             },
             "rot": 0,
             "Pos": {
                 "x": 1666,
-                "y": 1050
+                "y": 1064
             },
             "Visible": true,
             "User hidden": false,
@@ -4987,11 +5212,11 @@
                     "value": [
                         {
                             "key": "op1",
-                            "value": 2
+                            "value": 1
                         },
                         {
                             "key": "op2",
-                            "value": 6
+                            "value": 5
                         }
                     ]
                 },
@@ -5000,7 +5225,7 @@
                     "value": [
                         {
                             "key": "res",
-                            "value": 4
+                            "value": 3
                         }
                     ]
                 },
@@ -5532,7 +5757,7 @@
                 "x": 0,
                 "y": 0,
                 "w": 6,
-                "h": 66
+                "h": 52
             },
             "rot": 0,
             "Pos": {
@@ -5579,15 +5804,15 @@
                         },
                         {
                             "key": "r2_in",
-                            "value": 58
+                            "value": 47
                         },
                         {
                             "key": "clear",
-                            "value": 64
+                            "value": 51
                         },
                         {
                             "key": "pc4_in",
-                            "value": 62
+                            "value": 49
                         }
                     ]
                 },
@@ -5612,19 +5837,19 @@
                         },
                         {
                             "key": "opcode_out",
-                            "value": 62
+                            "value": 49
                         },
                         {
                             "key": "pc4_out",
-                            "value": 65
+                            "value": 51
                         },
                         {
                             "key": "pc_out",
-                            "value": 55
+                            "value": 45
                         },
                         {
                             "key": "r2_out",
-                            "value": 58
+                            "value": 47
                         }
                     ]
                 },
@@ -6543,21 +6768,21 @@
                         "key": 5,
                         "value": {
                             "x": 1400,
-                            "y": 616
+                            "y": 630
                         }
                     },
                     {
                         "key": 6,
                         "value": {
                             "x": 1400,
-                            "y": 784
+                            "y": 798
                         }
                     },
                     {
                         "key": 7,
                         "value": {
                             "x": 1428,
-                            "y": 784
+                            "y": 798
                         }
                     },
                     {
@@ -6790,7 +7015,7 @@
                         "key": 2,
                         "value": {
                             "x": 2282,
-                            "y": 1022
+                            "y": 840
                         }
                     },
                     {
@@ -6834,10 +7059,33 @@
                         ]
                     }
                 ],
-                "points": [],
+                "points": [
+                    {
+                        "key": 2,
+                        "value": {
+                            "x": 2240,
+                            "y": 784
+                        }
+                    },
+                    {
+                        "key": 3,
+                        "value": {
+                            "x": 2240,
+                            "y": 924
+                        }
+                    }
+                ],
                 "wires": [
                     {
                         "first": 0,
+                        "second": 2
+                    },
+                    {
+                        "first": 2,
+                        "second": 3
+                    },
+                    {
+                        "first": 3,
                         "second": 1
                     }
                 ]
@@ -6872,7 +7120,7 @@
                         "key": 3,
                         "value": {
                             "x": 2212,
-                            "y": 966
+                            "y": 812
                         }
                     },
                     {
@@ -6946,14 +7194,14 @@
                         "key": 5,
                         "value": {
                             "x": 1414,
-                            "y": 728
+                            "y": 714
                         }
                     },
                     {
                         "key": 6,
                         "value": {
                             "x": 1414,
-                            "y": 896
+                            "y": 882
                         }
                     },
                     {
@@ -8277,6 +8525,20 @@
                             "x": 2506,
                             "y": 1246
                         }
+                    },
+                    {
+                        "key": 12,
+                        "value": {
+                            "x": 2002,
+                            "y": 1050
+                        }
+                    },
+                    {
+                        "key": 13,
+                        "value": {
+                            "x": 2002,
+                            "y": 868
+                        }
                     }
                 ],
                 "wires": [
@@ -8310,6 +8572,14 @@
                     },
                     {
                         "first": 5,
+                        "second": 12
+                    },
+                    {
+                        "first": 12,
+                        "second": 13
+                    },
+                    {
+                        "first": 13,
                         "second": 1
                     },
                     {
