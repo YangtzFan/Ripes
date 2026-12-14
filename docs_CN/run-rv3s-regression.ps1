@@ -1,5 +1,5 @@
 param(
-    [string]$BuildDir = "$PSScriptRoot\..\.agents-work\win-rv3s",
+    [string]$BuildDir = "$PSScriptRoot\..\build-windows",
     [string]$QtRoot = $env:QTDIR,
     [string]$CMake
 )
@@ -22,7 +22,8 @@ if (!$CMake) {
 
 & $CMake -S $root -B $BuildDir -G 'Visual Studio 17 2022' -A x64 "-DCMAKE_PREFIX_PATH=$QtRoot" -DRIPES_BUILD_TESTS=ON
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-& $CMake --build $BuildDir --config Release --target tst_rv3s --parallel 4
+# Ripes embeds the layout resources, so build it alongside the test executable.
+& $CMake --build $BuildDir --config Release --target Ripes tst_rv3s --parallel 4
 if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
 $build = (Resolve-Path -LiteralPath $BuildDir).Path

@@ -371,7 +371,7 @@ RV3S 在 W 级触发宿主系统调用。此时前序指令已完成写回，因
 .\docs_CN\run-rv3s-regression.ps1 -QtRoot 'D:\Qt\6.9.3\msvc2022_64'
 ```
 
-脚本在 `.agents-work\win-rv3s` 中构建 Release 版，测试日志保存在该目录的 `rv3s-test.txt` 中。
+脚本默认在 `build-windows` 下构建 `Release\Ripes.exe` 和 `test\Release\tst_rv3s.exe`，随后运行自测并将日志写入 `build-windows\rv3s-test.txt`。修改布局文件后，重新运行脚本即可更新主程序内嵌的布局。
 
 #### Linux
 
@@ -382,7 +382,7 @@ sudo apt-get update
 sudo apt-get install build-essential git python3 cmake libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-x11-0 libxcb-cursor0
 ```
 
-用 Qt 在线安装器选择 Qt 6.9.3 的桌面 GCC 64-bit 套件及 Qt Charts。按实际安装位置设置 Qt 路径，再运行脚本。默认构建目录为 `build-linux-rebuild`。
+用 Qt 在线安装器选择 Qt 6.9.3 的桌面 GCC 64-bit 套件及 Qt Charts。按实际安装位置设置 Qt 路径，再运行脚本。默认构建目录为 `build-linux`。
 
 ```bash
 export CMAKE_PREFIX_PATH="$HOME/Qt/6.9.3/gcc_64"

@@ -2,7 +2,7 @@
 # Usage: bash docs_CN/run-rv3s-regression.sh [build-directory]
 set -euo pipefail
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-build="${1:-$root/build-linux-rebuild}"
+build="${1:-$root/build-linux}"
 if [[ "$build" != /* ]]; then
     build="$PWD/$build"
 fi
