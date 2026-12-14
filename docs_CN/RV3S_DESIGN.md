@@ -26,7 +26,13 @@
 - **`rv3s_bypass.h`：数据旁路组件。** 定义 W 级 ALU 结果到 E 级的旁路组件 `RV3SBypass`；PC 来源枚举 `RV3SPcSrc` 定义在 `rv3s.h` 中。
 - **`rv3s_layout.json`：数据通路可视化布局。** 配置组件在界面中的位置、方向及显示属性，按组件名与顶层模型对应。
 
-## 第二章 三级流水线
+### 1.3 整体数据通路结构
+
+下图从左到右依次展示 RV3S 的取指（F）、执行（E）和写回（W）三级数据通路。
+
+![数据通路地图](./rv3s_datapath.png)
+
+## 第二章 三级流水线数据通路
 
 ### 2.1 F 级取指
 
@@ -116,11 +122,11 @@ riscv-mini 的寄存器文件没有在内部设置读端口数据旁路，而是
 
 ### 2.5 数据冒险与 PC 更新
 
-RV3S 在 E 级读取操作数执行运算，在 W 级完成写回，如果上一条指令是 load，此时需要到 W 级才能获取到数据。若下一条指令与其相关，此时来不及旁路转发，触发 load-use 冒险。RV32S 在 E 级插入一个气泡，等待 load 指令执行完毕，再让后续指令进入 E 级。若发生分支跳转重定向，还需清除 F 级上的错误指令。
+RV3S 在 E 级读取操作数，在 W 级完成写回。load 指令到 W 级才能读出数据，紧随其后的指令若依赖该结果，就会发生 load-use 冒险。为避免这一冒险，RV3S 在每条 load 进入 W 级时向 E 级插入一个气泡。分支或跳转导致 PC 重定向时，RV3S 还会丢弃 F 级已取出的顺序路径指令。
 
 冒险控制模块 `hz` 由定义在 `rv3s_hazard.h` 中的类 `RV3SHazardUnit` 实例化，纯组合逻辑实现，其模块端口定义如下：
 
-- **`ex_mem_read`（输入 1 位）**：是否出现 load-use 冒险，用于在 E 级插入气泡。
+- **`ex_mem_read`（输入 1 位）** 表示 E 级当前指令是否为 load。
 - **`controlflow`（输入 1 位）**：是否发生分支或跳转，用于重定向 PC 并冲刷 F 级。
 - **`pcSel`（输出 `RV3SPcSrc` 枚举）**：`next_pc_reg` 输入选择。
 - **`feClear`（输出 1 位）**：是否清空 F/E 寄存器，不让 F 级指令进入后续，即在 E 级插入气泡。
@@ -139,7 +145,7 @@ RV3S 在 E 级读取操作数执行运算，在 W 级完成写回，如果上一
 
 需要注意的是，只要 E 级是 load 指令，riscv-mini 就会在 E 级插入气泡并停止更新 PC，而并不考虑是否确实存在数据冒险，这是一种简化设计，RV3S 也采用这种结构。
 
-load-use 冒险和分支跳转两个条件互斥，不会出现同时有效的情况，因此这里无需考虑优先级的问题。
+正常译码时，E 级的 load 与分支跳转重定向条件互斥。`pcSel` 的选择逻辑仍按 `HOLD > ALU > PC4` 的优先级执行。
 
 ## 第三章 流水线功能组件
 
@@ -191,7 +197,7 @@ RV3S 在 E 级通过 `decode` 和 `control` 两个组合逻辑模块完成译码
 | `mem_do_write_ctrl` | 输出 1 位 | `ew_reg->mem_do_write_in` | 是否在 W 级写 `data_mem` |
 | `mem_ctrl` | 输出 `MemOp` 枚举 | `ew_reg->mem_op_in` | 访问 `data_mem` 的宽度和符号扩展方式 |
 
-**控制信号与流水级对齐。** ALU、分支比较和跳转控制在 E 级直接使用；寄存器写使能、写回来源及访存控制则与目的寄存器编号、ALU 结果一起进入 `ew_reg`，在下一周期控制同一条指令的 W 级操作。例如，E 级正在执行 `ADD` 时，W 级仍可能在执行上一条 `LW`，因此 W 级必须使用 E/W 寄存器保存的控制信号。
+**控制信号与流水级对齐。** ALU、分支比较和跳转控制在 E 级直接使用；寄存器写使能、写回来源及访存控制则与目的寄存器编号、ALU 结果一起进入 `ew_reg`，在下一周期控制同一条指令的 W 级操作。例如，连续执行 `ADD` 和 `SUB` 时，E 级执行 `SUB` 的同时，W 级根据 E/W 寄存器中保存的控制信号将 `ADD` 的结果写回其目的寄存器。
 
 以 `lw x5, 8(x6)` 为例，`decode` 输出 `RVInstr::LW`、`rs1=6`、`rs2=0` 和 `rd=5`；`control` 选择寄存器值与立即数作为 ALU 输入，执行加法计算地址，同时输出 `mem_do_read_ctrl=1`、`mem_ctrl=MemOp::LW`、`reg_do_write_ctrl=1` 和 `reg_wr_src_ctrl=RegWrSrc::MEMREAD`。地址、目的寄存器编号及相应控制信号在时钟沿进入 E/W，随后由 W 级读取内存并写回 `x5`。
 
@@ -275,7 +281,7 @@ RV3S 在 W 级触发宿主系统调用。此时前序指令已完成写回，因
 
 - **`opcode`（输入，`RVInstr` 枚举变量）**：接 `ew_reg->opcode_out`，接收 E/W 寄存器保存的 W 级译码结果，用于识别 ECALL。
 - **`stallEcallHandling`（输入，1 位）**：RV3S 中固定接为 0，允许 W 级 ECALL 处理，不再连接冒险单元。
-- **`dummy`（输出，1 位）**：用户可通过 `dummy` 函数自定义是否触发系统调用的逻辑，该函数的返回值将通过本端口传入模拟器，当前该函数恒定返回 0。
+- **`dummy`（输出，1 位）** 在组合逻辑求值时检查系统调用的触发条件，满足条件时调用已注册的回调。该端口的输出值恒为 0。
 - **`syscallExit`（输出，1 位）**：表示宿主要求退出；RV3S 清空 F/E 和 E/W，并屏蔽 F、E 级有效性，防止年轻指令继续提交。
 
 模块在确认当前为 ECALL、无需暂停且未处于回调处理过程中后，调用顶层注册的 `m_syscallCallback`，再进入 `handleSyscall()`。该函数检查 `ew_reg->valid_out`、`ew_reg->opcode_out` 和 `ew_reg->pc_out`，只允许有效且位于可执行地址的 W 级 ECALL 通过 `trapHandler` 将控制权交给 Ripes 环境；同时用 `m_lastSyscallCycle` 防止同一周期重复调用，用 `m_reversing` 屏蔽反向执行中的回调。`clockProcessor()` 在推进时钟前也会调用该函数，使反向执行恢复的 W 级 ECALL 能在恢复前进时重放。
@@ -318,7 +324,7 @@ RV3S 在 W 级触发宿主系统调用。此时前序指令已完成写回，因
 
 1. 通过 `ProcessorHandler::selectProcessor()` 选择模型，使用共享汇编器 `assembleRaw()` 汇编测试源程序。
 2. 安装宿主系统调用回调，加载程序并触发复位，使每次运行从模型初始化状态开始。
-3. 逐周期推进处理器，在时钟沿前读取 RV3S 的 W 级，当 `ew_reg->valid_out` 有效且其 PC 位于可执行地址时，记录两个模拟器的待比较信息。
+3. 逐周期推进处理器。时钟沿前，RV3S 在 `ew_reg->valid_out` 有效且 W 级 PC 位于可执行地址时记录该 PC，单周期参考模型在当前 PC 位于可执行地址时记录该 PC。时钟推进后，若本周期有指令退休，则记录全部 32 个通用寄存器的值。
 4. 运行至 `finished()`，若达到 100000 个周期仍未结束则超时报错。
 
 `Result` 保存待比较信息，`compareWithReference()` 比较具体内容，不匹配则报错。测试指令的源程序有两种来源：
@@ -356,3 +362,37 @@ RV3S 在 W 级触发宿主系统调用。此时前序指令已完成写回，因
 | `tst_riscv_tests_rv32i()` | 运行显式列出的 23 个仓库附带汇编程序，通过成功退出标记检查结果 |
 
 系统调用专项中的自定义服务编号只用于驱动测试回调，并不表示第 4.1 节实际宿主服务的实现。例如，回调可直接修改 `a0`，随后检查紧邻的 `addi` 是否使用了新的返回值。
+
+### 4.4 构建与运行自测程序
+
+两个平台均需 Git、Python 3 和 Qt 6.8 及以上版本（含 Core、Widgets、Svg、Charts 和 Test）。按下文安装工具后，在仓库根目录执行一次 `git submodule update --init --recursive` 初始化子模块，再运行对应的自测脚本。
+
+#### Windows
+
+安装 Git 和 Python 3 并加入 `PATH`。在 Visual Studio 2022 安装器中勾选“使用 C++ 的桌面开发”，确认包含 MSVC v143、Windows SDK 和 C++ CMake 工具。用 Qt 在线安装器选择 Qt 6.9.3 的 MSVC 2022 64-bit 套件及 Qt Charts。
+
+在 PowerShell 中执行以下命令，将 `-QtRoot` 的值改为实际的 Qt 套件目录。
+
+```powershell
+.\docs_CN\run-rv3s-regression.ps1 -QtRoot 'D:\Qt\6.9.3\msvc2022_64'
+```
+
+脚本在 `.agents-work\win-rv3s` 中构建 Release 版，测试日志保存在该目录的 `rv3s-test.txt` 中。
+
+#### Linux
+
+以 Ubuntu 22.04 x64 为例，先安装编译工具和依赖。
+
+```bash
+sudo apt-get update
+sudo apt-get install build-essential git python3 cmake libgl1-mesa-dev libegl1-mesa-dev libxkbcommon-x11-0 libxcb-cursor0
+```
+
+用 Qt 在线安装器选择 Qt 6.9.3 的桌面 GCC 64-bit 套件及 Qt Charts。按实际安装位置设置 Qt 路径，再运行脚本。默认构建目录为 `build-linux-rebuild`。
+
+```bash
+export CMAKE_PREFIX_PATH="$HOME/Qt/6.9.3/gcc_64"
+bash docs_CN/run-rv3s-regression.sh
+```
+
+两个脚本都会启用 `RIPES_BUILD_TESTS=ON`，编译并运行 `tst_rv3s`。首次构建可能需要联网下载依赖。修改代码后重新运行脚本即可增量构建。测试通过时，终端末尾的 `Totals` 行显示 `0 failed`，脚本返回 0。
