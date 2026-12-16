@@ -2,6 +2,7 @@
 
 #include <QPolygonF>
 
+#include "processors/RISC-V/rv3s/rv3s.h"
 #include "processors/RISC-V/rv5mc/rv5mc_1m.h"
 #include "processors/RISC-V/rv5mc/rv5mc_2m.h"
 #include "processors/RISC-V/rv5s/rv5s.h"
@@ -23,6 +24,10 @@ namespace Ripes {
   "therefore the lack of dynamic hazard resolution in the pipeline) programs " \
   "with hazards will execute incorrectly, unless resolved by inserting "       \
   "nop's to manually stall the pipeline.</b>";
+
+constexpr const char rv3s_desc[] =
+    "A 3-stage in-order processor (Fetch / Execute / Write-back), modelled "
+    "after the riscv-mini microarchitecture. Supports RV32I; no caches.";
 
 constexpr const char rv5s_no_fw_hz_desc[] =
     "A 5-stage in-order processor with no forwarding or hazard "
@@ -70,6 +75,18 @@ ProcessorRegistry::ProcessorRegistry() {
   // Initialize processors
   std::vector<Layout> layouts;
   RegisterInitialization defRegVals;
+
+  // RISC-V 3-stage pipeline (riscv-mini F/E/W)
+  layouts = {{"Standard",
+              ":/layouts/RISC-V/rv3s/rv3s_layout.json",
+              {{{0, 0}, QPointF{0.17, 0}},
+               {{0, 1}, QPointF{0.5, 0}},
+               {{0, 2}, QPointF{0.83, 0}}},
+              0.8}};
+  defRegVals = {{RVISA::GPR, {{2, 0x7ffffff0}, {3, 0x10000000}}}};
+  addProcessor(ProcInfo<vsrtl::core::RV3S<uint32_t>>(
+      ProcessorID::RV32_3S, "3-stage processor", rv3s_desc, layouts,
+      defRegVals));
 
   // RISC-V ISA simulator (software interpreter).
   layouts = {{"Standard", "", {{{0, 0}, QPointF{0.5, 0}}}}};

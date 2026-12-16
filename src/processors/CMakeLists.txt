@@ -52,6 +52,7 @@ endmacro()
 
 # RISC-V Processors
 create_isa_lib(RISC-V)
+create_vsrtl_processor(RISC-V rv3s)
 create_vsrtl_processor(RISC-V rvss)
 create_vsrtl_processor(RISC-V rviss)
 create_vsrtl_processor(RISC-V rv5mc)

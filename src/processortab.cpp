@@ -4,6 +4,7 @@
 #include <QApplication>
 #include <QDir>
 #include <QFontMetrics>
+#include <QGraphicsScene>
 #include <QMessageBox>
 #include <QPainter>
 #include <QPainterPath>
@@ -306,18 +307,36 @@ void ProcessorTab::loadLayout(const Layout &layout) {
     return;
   }
 
-  m_vsrtlWidget->getTopLevelComponent()->loadLayoutFile(
-      tmpLayoutFile->fileName());
+  auto *diagram = m_vsrtlWidget->getTopLevelComponent();
+  diagram->loadLayoutFile(tmpLayoutFile->fileName());
   tmpLayoutFile->remove();
 
-  // Adjust stage label positions
-  const auto &parent = m_stageInstructionLabels.at({0, 0})->parentItem();
+  // Scale the whole scene subtree so wires stay attached and the layout grid
+  // remains unchanged. Cancel the scale on labels so they are larger relative
+  // to the geometry when the diagram is fitted to the viewport.
+  if (diagram->scale() != layout.geometryScale) {
+    diagram->setScale(layout.geometryScale);
+    for (auto *item : diagram->scene()->items()) {
+      auto *label = dynamic_cast<vsrtl::Label *>(item);
+      if (!label || !diagram->isAncestorOf(label))
+        continue;
+      if (label->parentItem() != diagram &&
+          dynamic_cast<vsrtl::ComponentGraphic *>(label->parentItem()) &&
+          label->y() < 0) {
+        // Anchor names above their components so the text grows upward.
+        label->setTransformOriginPoint(label->boundingRect().bottomLeft());
+      }
+      label->setScale(1.0 / layout.geometryScale);
+    }
+  }
+
+  // Keep stacked stage labels spaced by their displayed font height.
   for (auto sid : ProcessorHandler::getProcessor()->structure().stageIt()) {
     auto &label = m_stageInstructionLabels.at(sid);
-    QFontMetrics metrics(label->font());
-    label->setPos(parent->boundingRect().width() *
-                      layout.stageLabelPositions.at(sid).x(),
-                  metrics.height() * layout.stageLabelPositions.at(sid).y());
+    const QFontMetrics metrics(label->font());
+    const auto &position = layout.stageLabelPositions.at(sid);
+    label->setPos(diagram->boundingRect().width() * position.x(),
+                  metrics.height() * label->scale() * position.y());
   }
 }
 
